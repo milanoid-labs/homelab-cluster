@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - 'runner/Dockerfile'
-  # Build-only on PRs, so a bad base/gh/dirmngr bump fails before it reaches main.
+  # Build-only on PRs, so a bad base/gh bump fails before it reaches main.
   pull_request:
     paths:
       - 'runner/Dockerfile'
