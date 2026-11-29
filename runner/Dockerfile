@@ -15,8 +15,6 @@ RUN ARCH=$(dpkg --print-architecture) \
 
 # dirmngr is required by sonarqube-scan-action v8+ which verifies the
 # scanner binary signature via GPG keyserver lookups before running.
-# Not version-pinned: dirmngr needs gpgconf at exactly its own version, and an
-# unpinned install upgrades gpg/gpgconf/gpg-agent/gpgv with it when needed.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends dirmngr \
     && rm -rf /var/lib/apt/lists/*
