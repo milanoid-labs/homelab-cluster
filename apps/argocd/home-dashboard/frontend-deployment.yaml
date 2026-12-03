@@ -15,7 +15,7 @@ spec:
         app: home-dashboard-frontend
     spec:
       containers:
-        - image: ghcr.io/milanoid-labs/home-dashboard-web:frontend-v0.2.28@sha256:9b508e251222fa26a76c739e032e5ea95e706c5f5c663ecb0d618b3daa2f3af5
+        - image: ghcr.io/milanoid-labs/home-dashboard-web:frontend-v0.2.29@sha256:3f8be0da14788117c0c9a021d8ff9c1d875a7ee1ae41b133e99cee67eb271e94
           name: home-dashboard-frontend
           ports:
             - containerPort: 8080
