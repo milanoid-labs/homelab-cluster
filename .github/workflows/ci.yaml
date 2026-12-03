@@ -13,7 +13,7 @@ jobs:
   yaml-lint:
     name: YAML Lint
     runs-on: homelab-runners
-    container: pipelinecomponents/yamllint:0.35.30@sha256:b8bad138e2c9bec89008b9e106aa1ea7dc4b81c49295e698385a1f273aa73a76
+    container: pipelinecomponents/yamllint:0.35.31@sha256:644191058411517e83dc0618c734a668dda774e1e4f9bc08e46a8893743910b1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Run yamllint
