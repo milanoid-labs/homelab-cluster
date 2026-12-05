@@ -41,7 +41,7 @@ The repository follows a **base + overlay pattern** with Kustomize:
 When adding a new application:
 
 1. Create base manifests in `apps/base/<app>/`:
-   - `deployment.yaml`: Container specs with image version pinned (e.g., `image: sissbruecker/linkding:1.45.0`)
+   - `deployment.yaml`: Container specs with image version pinned (e.g., `image: ghcr.io/homarr-labs/homarr:v2.15.0`)
    - `service.yaml`: ClusterIP service
    - `storage.yaml`: PersistentVolumeClaim if needed
    - `namespace.yaml`: Dedicated namespace
@@ -69,7 +69,7 @@ Helm charts are deployed via Flux **HelmRelease** resources:
 
 All apps use **Traefik** as the ingress controller:
 - Set `ingressClassName: traefik`
-- Hostnames are subdomains of `milanoid.net` (e.g., `linkding.milanoid.net`)
+- Hostnames are subdomains of `milanoid.net` (e.g., `sonarr.milanoid.net`)
 - Pattern: DNS points to local IP for LAN/VPN access
 
 ### Security Context
@@ -135,18 +135,18 @@ Each tunneled application has its own cloudflared Deployment in the app's stagin
 3. **ConfigMap Configuration**:
    - Embedded in `cloudflare.yaml` as ConfigMap resource
    - Defines ingress rules mapping hostnames to Kubernetes services
-   - Example: `lkd.milanoid.net → http://linkding:9090`
+   - Example: `web.milanoid.net → http://webhosting:80`
    - Always includes catch-all rule: `- service: http_status:404`
 
 ### Tunnel vs Ingress
 
 The repository uses **two access patterns**:
 
-- **Cloudflare Tunnel**: For public internet access (e.g., `lkd.milanoid.net` for Linkding)
+- **Cloudflare Tunnel**: For public internet access (e.g., `web.milanoid.net` for Webhosting)
   - Traffic: Internet → Cloudflare → Tunnel → Service
   - No ingress resource needed; routing defined in cloudflared ConfigMap
   
-- **Traefik Ingress**: For LAN/VPN access (e.g., `linkding.milanoid.net`)
+- **Traefik Ingress**: For LAN/VPN access (e.g., `sonarr.milanoid.net`)
   - Traffic: LAN → Traefik → Service
   - DNS points subdomain to local IP
   - Uses standard Kubernetes Ingress with `ingressClassName: traefik`
@@ -182,7 +182,7 @@ A centralized NFS volume backed by a Synology NAS:
 Each application also uses local `ReadWriteOnce` PVCs for configuration data:
 
 - **Pattern**: Defined in `apps/base/<app>/storage.yaml`
-- **Example**: Linkding uses `linkding-data-pvc` (1Gi) for its database
+- **Example**: Homarr uses `homarr-data-pvc` (2Gi) for its SQLite data
 - **Example**: Media apps use separate config PVCs (e.g., `prowlarr-config-pvc`, `sonarr-config-pvc`)
 - **Access mode**: `ReadWriteOnce` (single-node, single-pod)
 - **Storage class**: Default (unspecified) uses local-path provisioner from K3s
