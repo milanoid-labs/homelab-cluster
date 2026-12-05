@@ -32,8 +32,6 @@ Guestbook app health:
 
 ### Hosted apps
 
-- Linkding (bookmark manager) https://lkd.milanoid.net/
-- Audiobookshelf https://audiobooks.milanoid.net/
 - Webhosting https://web.milanoid.net/
 - Pi-hole (pihole.milanoid.net - LAN/VPN only)
 - ArgoCD (argocd.milanoid.net - LAN/VPN only)

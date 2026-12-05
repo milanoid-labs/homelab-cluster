@@ -47,7 +47,7 @@ SOPS with age encryption. Config in `.sops.yaml` — only `data` and `stringData
 - **Traefik Ingress** — LAN/VPN access via `*.milanoid.net` subdomains (`ingressClassName: traefik`)
 - **Cloudflare Tunnels** — Public internet access via cloudflared sidecar deployments (2 replicas for HA), routing defined in ConfigMap
 
-Some apps use both with different hostnames (e.g., Linkding: `linkding.milanoid.net` internal, `lkd.milanoid.net` public).
+An app can use both, with different hostnames (an internal one for LAN/VPN, a public one through its tunnel).
 
 ### Storage
 
