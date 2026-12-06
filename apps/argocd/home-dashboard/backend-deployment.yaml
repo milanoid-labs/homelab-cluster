@@ -15,7 +15,7 @@ spec:
         app: home-dashboard-backend
     spec:
       containers:
-        - image: ghcr.io/milanoid-labs/home-dashboard-api:backend-v0.4.25@sha256:7b1ec9ab0424857a202a2be5198c1af7bbffdded730ce26ef730690b9b338329
+        - image: ghcr.io/milanoid-labs/home-dashboard-api:backend-v0.4.26@sha256:3de7f50283a5bfa73180ca1a8fe9302bf96e60f0002ae6aa0572b63ebc0f59a5
           name: home-dashboard-backend
           ports:
             - containerPort: 8001
