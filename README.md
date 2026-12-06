@@ -7,15 +7,26 @@ This repo holds code for my HomeLab. I am in the process of learning Kubernetes,
 <img width="1280" height="960" alt="image" src="https://github.com/user-attachments/assets/d9e7abdb-89a0-47ca-9fee-3ea338af9414" />
 
 
-The Kubernetes cluster is a 2-node setup with **hpmini01** (control plane node) and **hpmini02** (worker node), both running on second market cute mini tiny PC [HP EliteDesk 705 G2 Mini](https://milanoidx.substack.com/p/homelab-the-hardware) (CPU AMD A8-8600B 15W TDP, 8GB RAM, 128G SSD). I picked these because of their low power consumption and affordability. They sit below TV set alongside with Sony Playstation 4 and yet another mini PC with [Batocera](https://batocera.org/) Linux.
+The Kubernetes cluster has 4 nodes. Three are second-hand mini PCs, picked for low power use and price: two [HP EliteDesk 705 G2 Mini](https://milanoidx.substack.com/p/homelab-the-hardware) and one HP ProDesk 400 G3 DM. The fourth is a VM on a Proxmox host. They sit below the TV set alongside a Sony PlayStation 4 and yet another mini PC with [Batocera](https://batocera.org/) Linux.
+
+| Node | Role | Machine | CPU | RAM | Disk |
+|---|---|---|---|---|---|
+| `hpmini01` | control plane | HP EliteDesk 705 G2 Mini | AMD PRO A8-8600B (4 cores) | 16 GB | 128 GB SATA SSD |
+| `hpmini02` | worker | HP EliteDesk 705 G2 Mini | AMD PRO A8-8600B (4 cores) | 12 GB | 128 GB SATA SSD |
+| `hpmini03` | worker | HP ProDesk 400 G3 DM | Intel Core i3-7100T (2 cores / 4 threads) | 16 GB | 256 GB SATA SSD + 250 GB NVMe |
+| `kubevirt01` | worker (tainted) | Proxmox VM on an Intel i5-8600T host | 4 vCPU, nested KVM | 12 GB | 100 GB virtual disk |
+
+`kubevirt01` carries the taint `homelab.milanoid.net/kubevirt-runners=true:NoSchedule`, so only KubeVirt VMs for self-hosted GitHub Actions runners land there. Rebuild steps: [`scripts/proxmox/kubevirt01.md`](scripts/proxmox/kubevirt01.md).
+
+Storage comes from a Synology NAS: a shared NFS volume for the media apps, and iSCSI LUNs (Synology CSI, StorageClass `synology-iscsi`) for databases and other apps that need block storage.
 
 ### Operating System
 
-Ubuntu 24 LTS.
+Ubuntu 24.04 LTS on every node.
 
 ### Kubernetes cluster
 
-The machine has installed [K3s](https://k3s.io/). It is an easy-to-use, lightweight Kubernetes distribution.
+The nodes run [K3s](https://k3s.io/), an easy-to-use, lightweight Kubernetes distribution. K3s itself is upgraded by [system-upgrade-controller](https://github.com/rancher/system-upgrade-controller): Renovate bumps the version in `infrastructure/k3s-upgrade-plans/plans.yaml`, and the controller upgrades the control plane first, then the workers one at a time.
 
 ### Flux CD (GitOps)
 
