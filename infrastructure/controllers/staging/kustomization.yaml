@@ -14,3 +14,4 @@ resources:
   - kubevirt
   - kubevirt-runners
   - cloudnative-pg
+  - k3s-helmchartconfigs

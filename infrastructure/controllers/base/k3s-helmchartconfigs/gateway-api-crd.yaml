@@ -1,0 +1,15 @@
+---
+# Workaround for a k3s v1.37.3+k3s1 bug: the packaged gateway-api-crd HelmChart sets
+# takeOwnership + forceConflicts, and klipper-helm turns that into
+# `--server-side=false --force-conflicts=true`, which Helm rejects ("forceConflicts
+# enabled when serverSideApply disabled"). helm-controller then retries every ~10s,
+# which kept k3s on hpmini01 at ~2 cores.
+# Remove once k3s ships a fix: https://github.com/k3s-io/k3s/issues/15101
+# https://github.com/k3s-io/helm-controller/issues/368
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: gateway-api-crd
+  namespace: kube-system
+spec:
+  forceConflicts: false
