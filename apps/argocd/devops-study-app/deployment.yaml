@@ -15,7 +15,7 @@ spec:
         app: devops-study-app
     spec:
       containers:
-        - image: ghcr.io/milanoid-labs/study-app-api:backend-v0.2.28@sha256:b73a485e5cfded121cf07a74e3dfe0cd74ab137ff33ecf9292bfd2827e4f76a8
+        - image: ghcr.io/milanoid-labs/study-app-api:backend-v0.2.29@sha256:f03ebc7d57d6585afa10d5f67c3f940480c070968365b3ca54579d1e1aee1359
           name: devops-study-app-backend
           ports:
             - containerPort: 22112
