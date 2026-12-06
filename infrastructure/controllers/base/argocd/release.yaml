@@ -32,7 +32,6 @@ spec:
         application.sync.requireOverridePrivilegeForRevisionSync: "true"
         ui.bannercontent: "Hello Milanoid!"
         timeout.reconciliation: 180s
-        statusbadge.enabled: "true"
         # Required by KSOPS: it is a kustomize exec (KRM) plugin, which is still alpha.
         kustomize.buildOptions: "--enable-alpha-plugins --enable-exec"
       rbac:
