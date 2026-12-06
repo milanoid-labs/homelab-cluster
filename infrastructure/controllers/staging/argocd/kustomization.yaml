@@ -4,5 +4,3 @@ kind: Kustomization
 namespace: argocd
 resources:
   - ../../base/argocd/
-  - cloudflare.yaml
-  - tunnel-credentials.yaml
