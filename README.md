@@ -7,7 +7,7 @@ This repo holds code for my HomeLab. I am in the process of learning Kubernetes,
 <img width="1280" height="960" alt="image" src="https://github.com/user-attachments/assets/d9e7abdb-89a0-47ca-9fee-3ea338af9414" />
 
 
-The Kubernetes cluster has 4 nodes. Three are second-hand mini PCs, picked for low power use and price: two [HP EliteDesk 705 G2 Mini](https://milanoidx.substack.com/p/homelab-the-hardware) and one HP ProDesk 400 G3 DM. The fourth is a VM on a Proxmox host. They sit below the TV set alongside a Sony PlayStation 4 and yet another mini PC with [Batocera](https://batocera.org/) Linux.
+The Kubernetes cluster has 4 nodes. Three are second-hand mini PCs, picked for low power use and price: two [HP EliteDesk 705 G2 Mini](https://milanoidx.substack.com/p/homelab-the-hardware) and one HP ProDesk 400 G3 DM. The fourth is a VM on a Proxmox host.
 
 | Node | Role | Machine | CPU | RAM | Disk |
 |---|---|---|---|---|---|
