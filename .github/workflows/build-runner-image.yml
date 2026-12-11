@@ -52,6 +52,33 @@ jobs:
             org.opencontainers.image.base.digest=${{ steps.base.outputs.digest }}
           annotations: *oci-meta
 
+      # Build into the local daemon first: the SBOM goes to DependencyTrack before anything
+      # is pushed. PRs stop after this step.
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: runner
+          load: true
+          tags: local/homelab-runner:ci
+
+      # Same version as the date tag plus the sha tag that metadata-action sets.
+      - name: DT version
+        id: version
+        if: github.event_name != 'pull_request'
+        run: echo "version=$(date -u +%Y%m%d)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      # Must succeed: an image that isn't tracked in DependencyTrack is not pushed.
+      - name: SBOM to DependencyTrack
+        id: sbom
+        if: github.event_name != 'pull_request'
+        uses: milanoid-labs/actions/dependencytrack-sbom@1b104e7a1abed4be857bafa72e5f525ace93cb18 # v1.0.0
+        with:
+          target: local/homelab-runner:ci
+          project-name: homelab-runner
+          project-version: ${{ steps.version.outputs.version }}
+          parent-name: homelab-cluster
+          api-key: ${{ secrets.DEPENDENCYTRACK_API_KEY }}
+
       - name: Log in to GHCR
         if: github.event_name != 'pull_request'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
@@ -60,11 +87,21 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push
+      # Same context as Build, so every layer comes from its cache.
+      - name: Push
+        if: github.event_name != 'pull_request'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: runner
-          push: ${{ github.event_name != 'pull_request' }}
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
+
+      # Only now that the image is pushed: make it the latest version in DT.
+      - name: Promote in DependencyTrack
+        if: github.event_name != 'pull_request'
+        uses: milanoid-labs/actions/dependencytrack-promote@1b104e7a1abed4be857bafa72e5f525ace93cb18 # v1.0.0
+        with:
+          project-uuid: ${{ steps.sbom.outputs.project-uuid }}
+          api-key: ${{ secrets.DEPENDENCYTRACK_API_KEY }}
