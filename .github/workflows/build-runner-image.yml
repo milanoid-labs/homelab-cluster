@@ -71,7 +71,7 @@ jobs:
       - name: SBOM to DependencyTrack
         id: sbom
         if: github.event_name != 'pull_request'
-        uses: milanoid-labs/actions/dependencytrack-sbom@ACTION_SHA # v1
+        uses: milanoid-labs/actions/dependencytrack-sbom@1b104e7a1abed4be857bafa72e5f525ace93cb18 # v1.0.0
         with:
           target: local/homelab-runner:ci
           project-name: homelab-runner
@@ -101,7 +101,7 @@ jobs:
       # Only now that the image is pushed: make it the latest version in DT.
       - name: Promote in DependencyTrack
         if: github.event_name != 'pull_request'
-        uses: milanoid-labs/actions/dependencytrack-promote@ACTION_SHA # v1
+        uses: milanoid-labs/actions/dependencytrack-promote@1b104e7a1abed4be857bafa72e5f525ace93cb18 # v1.0.0
         with:
           project-uuid: ${{ steps.sbom.outputs.project-uuid }}
           api-key: ${{ secrets.DEPENDENCYTRACK_API_KEY }}
