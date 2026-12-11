@@ -69,6 +69,7 @@ jobs:
 
       # Must succeed: an image that isn't tracked in DependencyTrack is not pushed.
       - name: SBOM to DependencyTrack
+        id: sbom
         if: github.event_name != 'pull_request'
         uses: milanoid-labs/actions/dependencytrack-sbom@ACTION_SHA # v1
         with:
@@ -96,3 +97,12 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
+
+      # Only now that the image is pushed: make it the latest version in DT.
+      - name: Promote in DependencyTrack
+        if: github.event_name != 'pull_request'
+        uses: milanoid-labs/actions/dependencytrack-promote@ACTION_SHA # v1
+        with:
+          project-uuid: ${{ steps.sbom.outputs.project-uuid }}
+          api-key: ${{ secrets.DEPENDENCYTRACK_API_KEY }}
+
