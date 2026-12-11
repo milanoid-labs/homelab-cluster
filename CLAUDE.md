@@ -91,4 +91,4 @@ flux logs
   `homelab.milanoid.net/kubevirt-runners=true:NoSchedule`. Anything that must run on every node (upgrade
   plans, monitoring DaemonSets) needs a toleration for it. The one other tenant is the `homelab-runners-kvm`
   ARC scale set (one pod with `/dev/kvm`, for kubevirt-scaleset's VM image build), which the VMs can preempt. Rebuild steps: `scripts/proxmox/kubevirt01.md`.
-- `homelabos-pt2`: Proxmox VM 301 (192.168.1.235), standalone (not a k3s node) Ubuntu 26.04 for castra devcontainers on rootless Podman. Runbook: `scripts/proxmox/homelabos-pt2.md`.
+- `homelabos-pt2`: Proxmox VM 301 (192.168.1.237), standalone (not a k3s node) Ubuntu 26.04 for castra devcontainers on rootless Podman. Runbook: `scripts/proxmox/homelabos-pt2.md`.

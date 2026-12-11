@@ -1,6 +1,6 @@
 # homelabos-pt2: Proxmox VM for castra devcontainers
 
-`homelabos-pt2` is Proxmox VM 301 (192.168.1.235), a standalone Ubuntu 26.04 VM that runs
+`homelabos-pt2` is Proxmox VM 301 (192.168.1.237), a standalone Ubuntu 26.04 VM that runs
 [castra](https://github.com/mischavandenburg/castra): devcontainers on rootless Podman, reached
 over SSH with the ssh-agent forwarded. It is **not** a k3s node.
 
@@ -14,7 +14,7 @@ castra's CI also runs on Ubuntu 26.04.
 
 ## 1. Create the VM (as root on Proxmox)
 
-Put your SSH public key (from the Mac) in `/root/homelabos-pt2.pub` first.
+The Mac key (`~/.ssh/id_rsa.pub`) is already on Proxmox as `/root/kubevirt01.pub`: `cp /root/kubevirt01.pub /root/homelabos-pt2.pub`.
 
 ```bash
 wget -O /var/lib/vz/import/resolute-server-cloudimg-amd64.qcow2 \
@@ -31,7 +31,7 @@ qm set 301 --boot order=scsi0
 
 qm set 301 --ide2 local-lvm:cloudinit
 qm set 301 --ciuser milan --sshkeys /root/homelabos-pt2.pub \
-  --ipconfig0 ip=192.168.1.235/24,gw=192.168.1.1 \
+  --ipconfig0 ip=192.168.1.237/24,gw=192.168.1.1 \
   --nameserver "192.168.1.232 8.8.4.4"
 qm start 301
 ```
@@ -41,7 +41,7 @@ qm start 301
 - `discard=on`: freed blocks (deleted images) go back to the `local-lvm` thin pool.
 - RAM budget: the host has 32 GB. With kubevirt01 (12 GB), this VM (8 GB) and the LXCs running,
   don't also start VM 102 win2022 (8 GB). Drop this VM to 6 GB if the host gets tight.
-- 192.168.1.235 didn't answer ping or ARP on 2026-12-11. Keep it out of the router's DHCP range.
+- 192.168.1.237 didn't answer ping or ARP on 2026-12-11 (.235 is taken by `llmbox`, which is off, and .236 is in use). Keep it out of the router's DHCP range.
 - Not a k3s node, so no iSCSI initiator, taint or pi-hole `resolv.conf` workaround is needed.
   It uses pi-hole for DNS like any other LAN host.
 
@@ -49,7 +49,7 @@ Mac `~/.ssh/config`:
 
 ```
 Host homelabos-pt2
-  HostName 192.168.1.235
+  HostName 192.168.1.237
   User milan
 ```
 
