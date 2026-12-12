@@ -79,6 +79,26 @@
       ],
       datasourceTemplate: 'docker',
     },
+    {
+      // The runner VM disk (kubevirt-scaleset's vm-image workflow, rebuilt weekly) is the
+      // scaler's VM_IMAGE env value, so the kubernetes manager never sees it. It lives in the
+      // LAN Nexus, which serves its Docker API over plain HTTP only: hence the http://
+      // registryUrl. The file keeps the IP (kubevirt01's containerd mirrors it); the lookup
+      // goes by hostname so RENOVATE_HOST_RULES' Nexus credentials match.
+      customType: 'regex',
+      managerFilePatterns: [
+        '/^infrastructure/controllers/base/kubevirt-runners/deployment\\.yaml$/',
+      ],
+      matchStrings: [
+        'value: [^\\s/]+/(?<packageName>docker-hosted/homelab-runner-vm):(?<currentValue>[^\\s@]+)@(?<currentDigest>sha256:[a-f0-9]+)',
+      ],
+      depNameTemplate: 'homelab-runner-vm',
+      datasourceTemplate: 'docker',
+      registryUrlTemplate: 'http://nexus.milanoid.net:8081',
+      // Tags are YYYYMMDD-<sha7>-<run number>.<attempt> (docker-hosted is ALLOW_ONCE): the
+      // date orders them, the run number orders two builds of the same day.
+      versioningTemplate: 'regex:^(?<major>\\d{4})(?<minor>\\d{2})(?<patch>\\d{2})-[0-9a-f]{7}-(?<build>\\d+)\\.(?<revision>\\d+)$',
+    },
   ],
   packageRules: [
     {
@@ -364,6 +384,16 @@
         'ghcr.io/milanoid-labs/kubevirt-scaleset',
       ],
       versioning: 'regex:^(?<major>\\d{4})(?<minor>\\d{2})(?<patch>\\d{2})-[0-9a-f]{7}$',
+    },
+    {
+      // A new VM image changes every runner VM: smoke-test it on a hand-made VM first.
+      matchDepNames: [
+        'homelab-runner-vm',
+      ],
+      automerge: false,
+      prBodyNotes: [
+        '⚠️ Before merging: boot this image as the test VM (kubevirt-scaleset `test/vm/README.md`, image reference above) and run kubevirt-scaleset\'s **VM smoke** workflow on `homelab-runners-vm-test`. After merging, run it on `homelab-runners-vm`.',
+      ],
     },
   ],
 }
