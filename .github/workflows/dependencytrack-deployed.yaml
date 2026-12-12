@@ -43,10 +43,9 @@ jobs:
           echo "Deployed: kubevirt-scaleset $scaler, homelab-runner-vm $vm"
 
       # A tag DT doesn't have (built before SBOM uploads) is a warning, not a failure.
-      # TODO: pin to the milanoid-labs/actions release that adds project-version and deployed
-      # (milanoid-labs/actions#6); this is that PR's head commit.
+      # @v1: our own actions follow their moving major tag (see renovate.json5).
       - name: promote scaler image
-        uses: milanoid-labs/actions/dependencytrack-promote@3a0e22721f7d19f4dd3d7de4edcb13a3fb3e81e6 # actions#6
+        uses: milanoid-labs/actions/dependencytrack-promote@v1
         with:
           project-name: kubevirt-scaleset
           project-version: ${{ steps.deployed.outputs.scaler }}
@@ -54,7 +53,7 @@ jobs:
           api-key: ${{ secrets.DEPENDENCYTRACK_API_KEY }}
 
       - name: promote runner VM image
-        uses: milanoid-labs/actions/dependencytrack-promote@3a0e22721f7d19f4dd3d7de4edcb13a3fb3e81e6 # actions#6
+        uses: milanoid-labs/actions/dependencytrack-promote@v1
         with:
           project-name: homelab-runner-vm
           project-version: ${{ steps.deployed.outputs.vm }}
