@@ -144,6 +144,18 @@
       pinDigests: false,
     },
     {
+      // Our own actions (milanoid-labs/actions) are used by their moving major tag, @v1,
+      // so their minor and patch releases apply at once. Keep config:best-practices from
+      // pinning them to a digest (which would turn every release into a PR again).
+      matchManagers: [
+        'github-actions',
+      ],
+      matchPackageNames: [
+        'milanoid-labs/actions',
+      ],
+      pinDigests: false,
+    },
+    {
       // The ARC controller and the runner scale set share a version and must move
       // together, so keep them in a single PR. The flux manager picks them up natively
       // from the oci-type HelmRepository in arc-controller/repository.yaml.

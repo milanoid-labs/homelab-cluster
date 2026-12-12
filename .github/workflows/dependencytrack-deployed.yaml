@@ -1,0 +1,61 @@
+---
+name: DependencyTrack deployed versions
+
+# Makes the kubevirt-scaleset versions deployed here (the scaler image and the runner VM
+# image in kubevirt-runners/deployment.yaml) the latest in DependencyTrack, and marks every
+# other version of them inactive, so DT's metrics describe what runs, not the last build.
+# Their build workflows upload the SBOMs (dependencytrack-sbom) but don't promote.
+# DT is LAN-only, hence homelab-runners.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'infrastructure/controllers/base/kubevirt-runners/deployment.yaml'
+      - '.github/workflows/dependencytrack-deployed.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependencytrack-deployed
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: homelab-runners
+    timeout-minutes: 10
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # The tags as pinned (image:tag@digest). Fails if a reference moved or changed shape.
+      - name: deployed tags
+        id: deployed
+        run: |
+          f=infrastructure/controllers/base/kubevirt-runners/deployment.yaml
+          scaler=$(grep -oE 'ghcr\.io/milanoid-labs/kubevirt-scaleset:[^@[:space:]]+@' "$f" | sed -E 's/.*:([^@]+)@/\1/')
+          vm=$(grep -oE 'docker-hosted/homelab-runner-vm:[^@[:space:]]+@' "$f" | sed -E 's/.*:([^@]+)@/\1/')
+          [ "$(wc -w <<<"$scaler")" -eq 1 ] || { echo "::error file=$f::expected one kubevirt-scaleset image tag, got '$scaler'"; exit 1; }
+          [ "$(wc -w <<<"$vm")" -eq 1 ] || { echo "::error file=$f::expected one homelab-runner-vm tag, got '$vm'"; exit 1; }
+          echo "scaler=$scaler" >> "$GITHUB_OUTPUT"
+          echo "vm=$vm" >> "$GITHUB_OUTPUT"
+          echo "Deployed: kubevirt-scaleset $scaler, homelab-runner-vm $vm"
+
+      # A tag DT doesn't have (built before SBOM uploads) is a warning, not a failure.
+      # @v1: our own actions follow their moving major tag (see renovate.json5).
+      - name: promote scaler image
+        uses: milanoid-labs/actions/dependencytrack-promote@v1
+        with:
+          project-name: kubevirt-scaleset
+          project-version: ${{ steps.deployed.outputs.scaler }}
+          deployed: true
+          api-key: ${{ secrets.DEPENDENCYTRACK_API_KEY }}
+
+      - name: promote runner VM image
+        uses: milanoid-labs/actions/dependencytrack-promote@v1
+        with:
+          project-name: homelab-runner-vm
+          project-version: ${{ steps.deployed.outputs.vm }}
+          deployed: true
+          api-key: ${{ secrets.DEPENDENCYTRACK_API_KEY }}
