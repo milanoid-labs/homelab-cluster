@@ -33,7 +33,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: scaler
-          image: ghcr.io/milanoid-labs/kubevirt-scaleset:20261211-5d3e137@sha256:0fe12b25e61e9b71455730087e7b70cc0a52f46a9dd11cbf5289aa23b098eb42
+          image: ghcr.io/milanoid-labs/kubevirt-scaleset:20261212-719a037@sha256:5172d830d4c0bba9f5228a3307755784171d8dbb28b70f0d4ddb526b17f09680
           env:
             - name: SCALE_SET_NAME
               valueFrom:
