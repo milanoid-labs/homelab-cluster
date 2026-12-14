@@ -4,7 +4,7 @@ metadata:
     name: renovate-nexus-env
     namespace: renovate
 stringData:
-    RENOVATE_HOST_RULES: ENC[AES256_GCM,data:tqsmJmdvsrkIo+5/RjKmRq4RRvccCzARYvyijVPvzzpuAxYuIrIctnOUc0ZiX+Q6losoNMiHRMyp5nS7CGkSmTzNEBAc1/BOjhiVbFLvlYMv3Ut5jBBwuhvXk+j5OnZFXIL2quXTgY5h8C+X/rzBHniLIZXJcKCZ,iv:JA7YWP46xeCqYTv4hxY3nONL5vP0V8qLIvQwSGDNLgc=,tag:QLfVutobrdZftygeJm9oKg==,type:str]
+    RENOVATE_HOST_RULES: ENC[AES256_GCM,data:bWn/vDK9N/UWNXqJNAW0TQWnhAkqfg6hxtY/EuY6EtyBwGC06P36GNFvznU5lYTmqAiZbtqyuyCTERREF60AzfDVQhSJfEQ4UgmHgYUvSxQGR02TTPuZiGY9j12tH+Wt/wWgEZr2tJd0mzCpet5Tt2uqocHwO1Br8Psb3sDXmIj3M75XPGjP9I0RgwLjKC9Vqs1MWVZ17ZycXrqQ2YQStHEVPhGAx94mKCFVEEMXDOLM5kzai2LIBKyuJAbIrxBk8p0OiktzvE1HhNclruJIkFGjSiC54OXZrbfG4MyEtQtt+Ujt5FytG4U4vOiNlOQjpmoActCnR79CEoDfhbGP,iv:U5EZBd9lusngd2vgpWXBmgCznAhr10CKwt9gR7QTdKo=,tag:kGgLocXXRlxN31bevKWP1g==,type:str]
 sops:
     age:
         - enc: |
@@ -17,6 +17,6 @@ sops:
             -----END AGE ENCRYPTED FILE-----
           recipient: age1jnfhet7cj900tg9f0dwgqktjwux4km4hen8gnevpujm5260sayesujm92y
     encrypted_regex: ^(data|stringData)$
-    lastmodified: "2026-06-19T17:26:42Z"
-    mac: ENC[AES256_GCM,data:qL472hMTY1P+uJnQcrlpLJ83rloMk43WeFGF+TDAdcatiXgdSCUmUb5cJKAiBZoEWOWD+J2EqxpC70BD7wjY4HFKOl76a0vUdaS/F/UAhgnxK+Yqj1KTiTdkqwgDaHS8JZ2jPenHTB/gzCDVXf5j/pLxdHGrhplst/WCxkYRo2E=,iv:W/1FPTQjjPziaOpLsV5ChtQ8lbweQgvOfHIB0y0DUFo=,tag:zjh5uutOng1MbO9oMCpm9A==,type:str]
+    lastmodified: "2026-12-14T09:15:47Z"
+    mac: ENC[AES256_GCM,data:FCPA+oXNjbmUp87rQlIytmG4UEUwLP16Nn5N3T+RzuLgDpAia6FvWkkSonFdnsls69MXEpnIlu3i4Cwbb4yIB4GjOrKIp/9Yn9GaSCuFKhncoYQviD0MTlY6lENSyWiksAEY1Lqu5EdScUOhqr0PEEZvgLr7LiGQfaTKb4aSwZM=,iv:DNe/pROn96Rmmx7UwW1Mra2DKjdJ6/lAMvktWXuggXM=,tag:SMJ9J7vK53fo+To5yXVpLQ==,type:str]
     version: 3.13.1
