@@ -50,7 +50,7 @@ spec:
                   fieldPath: metadata.namespace
             # Pulled by kubevirt01's containerd via its registries.yaml (Nexus, k8s-pull).
             - name: VM_IMAGE
-              value: 192.168.1.204:8081/docker-hosted/homelab-runner-vm:20261214-dfa1c5a-56.1@sha256:5574f63c794c45d46159e01d63be54f562b2410ec1b9d634f29f5d12334a826c
+              value: 192.168.1.204:8081/docker-hosted/homelab-runner-vm:20261214-dfa1c5a-57.1@sha256:02d4c9a2b587b63989ed9561e7e6e100be8f8ee090dc0e0c528322c8b5cb4529
             - name: GITHUB_APP_CLIENT_ID
               valueFrom:
                 secretKeyRef:
