@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: sonarr
-          image: ghcr.io/hotio/sonarr:release-4.0.20.3014@sha256:c7e3d467a848e275676de676897a3bf2776633e553c599e8b89be24dacc8cc4a
+          image: ghcr.io/hotio/sonarr:release-4.0.20.3014@sha256:e56cbf78049582c51cb5d9a130813a42dce54112ae547c0f68a818395526fb8a
           envFrom:
             - configMapRef:
                 name: sonarr-configmap
