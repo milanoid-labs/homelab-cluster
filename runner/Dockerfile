@@ -13,9 +13,12 @@ RUN ARCH=$(dpkg --print-architecture) \
     && dpkg -i "${DEB}" \
     && rm "${DEB}"
 
+# The upstream runner image lags behind Ubuntu's security updates, so upgrade its
+# packages here (e.g. perl USN-9884-1, curl USN-9886-1).
 # dirmngr is required by sonarqube-scan-action v8+ which verifies the
 # scanner binary signature via GPG keyserver lookups before running.
 RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends dirmngr \
     && rm -rf /var/lib/apt/lists/*
 USER runner
