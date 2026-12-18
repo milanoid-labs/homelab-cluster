@@ -51,12 +51,15 @@ spec:
           # restarted by the liveness probe after 5 consecutive failures while memory sat at
           # ~1023Mi — not an OOM kill (container_oom_events_total stayed 0), but the web UI
           # stopped responding under combined memory and CPU-throttling pressure.
+          # Raised 1536Mi -> 2560Mi on 2026-12-18: 6 restarts in 11 days, 2 of them memcg OOM
+          # kills (Dec 10, Dec 15), the rest probably liveness restarts with memory near the
+          # limit. No CPU throttling this time.
           resources:
             requests:
               memory: "768Mi"
               cpu: "300m"
             limits:
-              memory: "1536Mi"
+              memory: "2560Mi"
               cpu: "1500m"
           envFrom:
             - configMapRef:
