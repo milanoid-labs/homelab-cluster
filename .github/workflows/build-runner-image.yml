@@ -71,7 +71,7 @@ jobs:
       - name: SBOM to DependencyTrack
         id: sbom
         if: github.event_name != 'pull_request'
-        uses: milanoid-labs/actions/dependencytrack-sbom@v1
+        uses: milanoid-labs/actions/dependencytrack-sbom@dependencytrack-sbom-v1
         with:
           target: local/homelab-runner:ci
           project-name: homelab-runner

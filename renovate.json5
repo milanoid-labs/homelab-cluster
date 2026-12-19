@@ -164,7 +164,7 @@
       pinDigests: false,
     },
     {
-      // Our own actions (milanoid-labs/actions) are used by their moving major tag, @v1,
+      // Our own actions (milanoid-labs/actions) are used by a moving major tag (@<action>-v1),
       // so their minor and patch releases apply at once. Keep config:best-practices from
       // pinning them to a digest (which would turn every release into a PR again).
       matchManagers: [
