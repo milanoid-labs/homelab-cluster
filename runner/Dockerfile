@@ -1,6 +1,6 @@
 FROM ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
 
-ARG GH_VERSION=2.107.0
+ARG GH_VERSION=2.108.0
 
 USER root
 # gh's .deb is checked against the checksums file from the same release.
