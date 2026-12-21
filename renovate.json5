@@ -100,10 +100,9 @@
       versioningTemplate: 'regex:^(?<major>\\d{4})(?<minor>\\d{2})(?<patch>\\d{2})-[0-9a-f]{7}-(?<build>\\d+)\\.(?<revision>\\d+)$',
     },
     {
-      // The AMD GPU device plugin chart builds its images from values (repository + tag),
-      // which no built-in manager reads in an inline HelmRelease. Both images live in one
-      // Docker Hub repo: the plugin as 1.31.0.N, the node labeller as labeller-1.31.0.N, so
-      // each gets its own versioning that only compares tags of its own kind.
+      // The AMD GPU device plugin chart builds its image from values (repository + tag),
+      // which no built-in manager reads in an inline HelmRelease. The same Docker Hub repo
+      // also holds labeller-1.31.0.N and rhubi-* tags: the versioning only accepts 1.31.0.N.
       customType: 'regex',
       managerFilePatterns: [
         '/^infrastructure/controllers/base/amd-gpu/release\\.yaml$/',
@@ -113,17 +112,6 @@
       ],
       datasourceTemplate: 'docker',
       versioningTemplate: 'regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)$',
-    },
-    {
-      customType: 'regex',
-      managerFilePatterns: [
-        '/^infrastructure/controllers/base/amd-gpu/release\\.yaml$/',
-      ],
-      matchStrings: [
-        'repository: (?<depName>docker\\.io/rocm/k8s-device-plugin)\\s+tag: "(?<currentValue>labeller-[^"@]*)@(?<currentDigest>sha256:[a-f0-9]+)"',
-      ],
-      datasourceTemplate: 'docker',
-      versioningTemplate: 'regex:^labeller-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)$',
     },
   ],
   packageRules: [

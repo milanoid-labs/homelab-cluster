@@ -4,11 +4,16 @@
 # asks for `amd.com/gpu: 1` gets /dev/kfd and /dev/dri/renderD128 mounted in. ROCm itself
 # ships in the workload images, the host only needs the in-kernel amdgpu driver.
 #
-# The node labeller adds amd.com/gpu.* labels (family, device-id, VRAM, CU count).
+# The plugin runs as root (it serves its gRPC socket from the root-owned
+# /var/lib/kubelet/device-plugins). The chart drops every capability, but uid 0 can still
+# write root-owned sysfs files without one (e.g. PCI remove, driver unbind), so the
+# post-renderer below mounts host /sys read-only; the plugin only reads it.
 #
-# Both DaemonSets run as root: the plugin serves its gRPC socket from the root-owned
-# /var/lib/kubelet/device-plugins, and the labeller reads /sys and opens the DRM nodes. The
-# chart already drops every capability and disables privilege escalation.
+# The node labeller (amd.com/gpu.* labels) stays off:
+# - in chart 0.22.0 it runs unprivileged and can't open /dev/dri through the device cgroup,
+#   so its -family label fails on every pass (ROCm/k8s-device-plugin#296);
+# - its ClusterRole may update every Node, bypassing NodeRestriction.
+# Scheduling uses our own homelab.milanoid.net/gpu=amd label instead.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -35,8 +40,8 @@ spec:
   driftDetection:
     mode: enabled
   values:
-    # Images newer than the chart's appVersion (1.31.0.9); Renovate tracks them through a
-    # regex manager (renovate.json5), single-platform linux/amd64 manifests.
+    # Newer than the chart's appVersion (1.31.0.9); Renovate tracks it through a regex
+    # manager (renovate.json5). Single-platform linux/amd64 manifest.
     dp:
       image:
         repository: docker.io/rocm/k8s-device-plugin
@@ -48,11 +53,7 @@ spec:
         limits:
           memory: 128Mi
     labeller:
-      enabled: true
-    lbl:
-      image:
-        repository: docker.io/rocm/k8s-device-plugin
-        tag: "labeller-1.31.0.12@sha256:c7a7a8634b0a29f230e923858c4bd8c670446d6ae3f1f4f60a96fcd26632c6c3"
+      enabled: false
     nfd:
       enabled: false
     # Only GPU nodes. Helm merges this map with the chart default, so the default NFD key
@@ -65,3 +66,18 @@ spec:
       - key: homelab.milanoid.net/gpu
         operator: Exists
         effect: NoSchedule
+  postRenderers:
+    - kustomize:
+        patches:
+          # Host /sys read-only for the plugin (see the header). The test op makes the
+          # render fail loudly if a chart bump moves the sys mount to another index.
+          - target:
+              kind: DaemonSet
+              name: amd-gpu-device-plugin-daemonset
+            patch: |
+              - op: test
+                path: /spec/template/spec/containers/0/volumeMounts/1/name
+                value: sys
+              - op: add
+                path: /spec/template/spec/containers/0/volumeMounts/1/readOnly
+                value: true
