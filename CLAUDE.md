@@ -85,10 +85,15 @@ flux logs
 
 ## Hardware
 
-4-node K3s cluster, Ubuntu 24.04 LTS. This is a learning homelab.
+5-node K3s cluster, Ubuntu 24.04 LTS (llmbox: 26.04). This is a learning homelab.
 
 - `hpmini01` (control plane), `hpmini02`, `hpmini03`: HP EliteDesk Minis (12-16 GB RAM, not uniform).
 - `kubevirt01`: Proxmox VM 300 (4 vCPU, 12 GB, nested KVM), reserved for KubeVirt runner VMs by the taint
   `homelab.milanoid.net/kubevirt-runners=true:NoSchedule`. Anything that must run on every node (upgrade
   plans, monitoring DaemonSets) needs a toleration for it. The one other tenant is the `homelab-runners-kvm`
   ARC scale set (one pod with `/dev/kvm`, for kubevirt-scaleset's VM image build), which the VMs can preempt. Rebuild steps: `scripts/proxmox/kubevirt01.md`.
+- `llmbox` (192.168.1.235): Framework Desktop, AMD Ryzen AI Max+ 395 (16c/32t), 128 GB unified memory, Radeon 8060S iGPU
+  (ROCm `gfx1151`, `amdgpu` in-kernel; GPU may use ~120 GB of RAM via `ttm.pages_limit`), 2 TB NVMe. GPU/LLM workloads only:
+  label + taint `homelab.milanoid.net/gpu=amd` (`NoSchedule`), so GPU pods need both a `nodeSelector` and a toleration.
+  No open-iscsi (synology-csi-node doesn't tolerate the taint): model weights go on local NVMe, stateful helpers run elsewhere.
+  Runbook: `scripts/llmbox.md`.
