@@ -76,6 +76,9 @@ rules:
       # Add-ons
       - actions.github.com
       - argoproj.io
+      # cert-manager. Certificates reference their key Secret by name only.
+      - acme.cert-manager.io
+      - cert-manager.io
       - hub.traefik.io
       # kubevirt.io only. Never subresources.kubevirt.io: it serves VMI console, vnc and
       # portforward (exec-equivalent). VMIs must take cloud-init via secretRef, never inline

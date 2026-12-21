@@ -113,6 +113,18 @@
       datasourceTemplate: 'docker',
       versioningTemplate: 'regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)$',
     },
+    {
+      // cert-manager's images are chart values (repository + "tag@digest"), which no
+      // built-in manager reads in an inline HelmRelease. Grouped with the chart below.
+      customType: 'regex',
+      managerFilePatterns: [
+        '/^infrastructure/controllers/base/cert-manager/release\\.yaml$/',
+      ],
+      matchStrings: [
+        'repository: (?<depName>quay\\.io/jetstack/cert-manager-[a-z]+)\\s+tag: "(?<currentValue>v[^"@]+)@(?<currentDigest>sha256:[a-f0-9]+)"',
+      ],
+      datasourceTemplate: 'docker',
+    },
   ],
   packageRules: [
     {
@@ -200,6 +212,15 @@
         'ghcr.io/actions/actions-runner-controller-charts/**',
       ],
       groupName: 'arc',
+    },
+    {
+      // The cert-manager chart and its five images share one version: bump them in one PR,
+      // or a chart bump would land while the pinned images stay on the old version.
+      matchPackageNames: [
+        'cert-manager',
+        'quay.io/jetstack/cert-manager-*',
+      ],
+      groupName: 'cert-manager',
     },
     {
       // argo-workflows is referenced by two kustomize git refs (crds/minimal and
