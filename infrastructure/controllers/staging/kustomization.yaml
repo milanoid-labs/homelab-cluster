@@ -15,3 +15,4 @@ resources:
   - kubevirt-runners
   - cloudnative-pg
   - k3s-helmchartconfigs
+  - amd-gpu

@@ -1,0 +1,67 @@
+---
+# AMD GPU device plugin (ROCm/k8s-device-plugin) for llmbox's Radeon 8060S iGPU (gfx1151).
+# It advertises the GPU to the kubelet as the extended resource `amd.com/gpu`; a pod that
+# asks for `amd.com/gpu: 1` gets /dev/kfd and /dev/dri/renderD128 mounted in. ROCm itself
+# ships in the workload images, the host only needs the in-kernel amdgpu driver.
+#
+# The node labeller adds amd.com/gpu.* labels (family, device-id, VRAM, CU count).
+#
+# Both DaemonSets run as root: the plugin serves its gRPC socket from the root-owned
+# /var/lib/kubelet/device-plugins, and the labeller reads /sys and opens the DRM nodes. The
+# chart already drops every capability and disables privilege escalation.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: amd-gpu
+  namespace: amd-gpu
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: amd-gpu
+      version: "0.22.0"
+      sourceRef:
+        kind: HelmRepository
+        name: rocm-k8s-device-plugin
+        namespace: amd-gpu
+      interval: 12h
+  install:
+    # The chart bundles node-feature-discovery (off below); no CRDs of its own.
+    crds: Skip
+  upgrade:
+    crds: Skip
+    remediation:
+      retries: 3
+  driftDetection:
+    mode: enabled
+  values:
+    # Images newer than the chart's appVersion (1.31.0.9); Renovate tracks them through a
+    # regex manager (renovate.json5), single-platform linux/amd64 manifests.
+    dp:
+      image:
+        repository: docker.io/rocm/k8s-device-plugin
+        tag: "1.31.0.12@sha256:6437c74f6566e5d11c20c42369fca7194315943aea91f7bd6c98de1b19caf117"
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 128Mi
+    labeller:
+      enabled: true
+    lbl:
+      image:
+        repository: docker.io/rocm/k8s-device-plugin
+        tag: "labeller-1.31.0.12@sha256:c7a7a8634b0a29f230e923858c4bd8c670446d6ae3f1f4f60a96fcd26632c6c3"
+    nfd:
+      enabled: false
+    # Only GPU nodes. Helm merges this map with the chart default, so the default NFD key
+    # (we don't run node-feature-discovery) is removed with null; otherwise no node matches.
+    node_selector_enabled: true
+    node_selector:
+      feature.node.kubernetes.io/pci-0300_1002.present: null
+      homelab.milanoid.net/gpu: amd
+    tolerations:
+      - key: homelab.milanoid.net/gpu
+        operator: Exists
+        effect: NoSchedule
