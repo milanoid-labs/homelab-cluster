@@ -1,0 +1,9 @@
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: rocm-k8s-device-plugin
+  namespace: amd-gpu
+spec:
+  interval: 24h
+  url: https://rocm.github.io/k8s-device-plugin
