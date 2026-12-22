@@ -2,6 +2,7 @@
 # Downloads meta-llama/Llama-3.2-3B-Instruct (gated: accepted on the Hub account whose
 # token Nexus uses upstream) through the Nexus Hugging Face proxy into the models PVC.
 # Re-running is cheap: `hf download` skips files already complete in --local-dir.
+# On success it writes .download-complete, which the model server waits for.
 #
 # Uses our vLLM image (it ships the hf CLI), so the 10 GB image the model server needs
 # is already on llmbox by step 4. original/* (Meta's consolidated .pth copy) is skipped.
@@ -38,12 +39,15 @@ spec:
         - name: download
           # AMD rocm/vllm gfx1151 + /root 0711, so it runs as non-root (images/vllm-rocm/).
           image: ghcr.io/milanoid-labs/vllm-rocm-gfx1151:rocm7.13.0_gfx1151_ubuntu24.04_py3.13_pytorch_2.10.0_vllm_0.19.1-dbf3f27@sha256:8cf69871d7c54bc4e2306c07bb609f6f5bc4f6cfe4e2e2a9654d036d209f2f16
-          command:
-            - hf
-            - download
-            - meta-llama/Llama-3.2-3B-Instruct
-            - --local-dir=/models/meta-llama/Llama-3.2-3B-Instruct
-            - --exclude=original/*
+          # .download-complete marks a full download: the model server's init container
+          # waits for it (isvc-llama-3-2-3b.yaml), so vLLM never loads half a model, and
+          # the kubelet never creates the directory as root for its subPath mount.
+          command: ["sh", "-c"]
+          args:
+            - >-
+              d=/models/meta-llama/Llama-3.2-3B-Instruct &&
+              hf download meta-llama/Llama-3.2-3B-Instruct --local-dir="$d" --exclude='original/*' &&
+              touch "$d/.download-complete"
           env:
             - name: HF_ENDPOINT
               value: http://192.168.1.204:8081/repository/huggingface-proxy

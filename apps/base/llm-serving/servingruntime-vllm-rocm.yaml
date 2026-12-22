@@ -41,6 +41,13 @@ spec:
       # which puts the cwd on sys.path. Run from /tmp so only the installed vllm imports.
       workingDir: /tmp
       env:
+        # vLLM requires `Authorization: Bearer <key>` on /v1/* when this is set. From a
+        # Secret, never inline: ai-readonly can read ServingRuntimes but not Secrets.
+        - name: VLLM_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: vllm-api-key
+              key: VLLM_API_KEY
         - name: HOME
           value: /tmp
         # Weights are local; never call out to the Hub.

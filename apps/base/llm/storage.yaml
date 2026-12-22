@@ -8,6 +8,10 @@ kind: PersistentVolumeClaim
 metadata:
   name: models
   namespace: llm
+  annotations:
+    # If Flux pruned it, the Retain PV would go Released (tied to this claim's uid) and a
+    # new PVC couldn't bind until claimRef is cleared by hand. Delete by hand if ever needed.
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   storageClassName: ""
   volumeName: llmbox-models
