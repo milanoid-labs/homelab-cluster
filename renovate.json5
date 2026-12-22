@@ -309,6 +309,15 @@
       enabled: false,
     },
     {
+      // KServe's chart values split each image into `image:` (no tag) and `tag:`. The
+      // kubernetes manager reads the bare `image:` line as an untagged image and, with
+      // pinDigests, would pin it to latest's digest, rendering an invalid
+      // image@sha256:...:tag@sha256:... reference. The regex manager above owns them.
+      matchManagers: ['kubernetes'],
+      matchPackageNames: ['docker.io/kserve/**'],
+      enabled: false,
+    },
+    {
       // kubevirt-operator.yaml is a vendored release asset; its tag-only image line must
       // stay as upstream ships it (the real pin is in kustomization.yaml). Without this,
       // pinDigests would edit the vendored file.

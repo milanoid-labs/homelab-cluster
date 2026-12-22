@@ -70,3 +70,23 @@ spec:
           ingressGateway:
             enableGatewayApi: false
             className: traefik
+  postRenderers:
+    - kustomize:
+        patches:
+          # The chart hardcodes --v=10 on kube-rbac-proxy. At that level client-go logs
+          # request bodies, including the TokenReview of every metrics scraper's bearer
+          # token, and ai-readonly can read pod logs. --v=2 keeps startup/auth errors.
+          # The test ops fail the render loudly if a chart bump moves the container/arg.
+          - target:
+              kind: Deployment
+              name: kserve-controller-manager
+            patch: |
+              - op: test
+                path: /spec/template/spec/containers/1/name
+                value: kube-rbac-proxy
+              - op: test
+                path: /spec/template/spec/containers/1/args/3
+                value: --v=10
+              - op: replace
+                path: /spec/template/spec/containers/1/args/3
+                value: --v=2

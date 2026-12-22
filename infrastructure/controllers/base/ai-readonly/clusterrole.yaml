@@ -89,8 +89,10 @@ rules:
       - monitoring.coreos.com
       # CloudNativePG. Cluster/Database/Pooler only reference Secrets by name.
       - postgresql.cnpg.io
-      # KServe. InferenceService/ServingRuntime env only via secretKeyRef, never inline
-      # credentials (they'd be readable here like any pod spec field).
+      # KServe. Every kind with a container spec (InferenceService, (Cluster)ServingRuntime,
+      # InferenceGraph and especially ClusterStorageContainer, the natural home for S3/HF
+      # credentials) takes credentials only via secretKeyRef/secretRef, never inline env
+      # values: they'd be readable here like any other spec field.
       - serving.kserve.io
       - traefik.io
     resources: ["*"]
