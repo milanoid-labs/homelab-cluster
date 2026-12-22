@@ -76,7 +76,9 @@ rules:
       # Add-ons
       - actions.github.com
       - argoproj.io
-      # cert-manager. Certificates reference their key Secret by name only.
+      # cert-manager. Keystore passwords only via spec.keystores.*.passwordSecretRef (never
+      # the inline .password), DNS-01 webhook credentials only via Secret references (never
+      # inline in webhook.config), or reading Certificates/Issuers here would expose them.
       - acme.cert-manager.io
       - cert-manager.io
       - hub.traefik.io

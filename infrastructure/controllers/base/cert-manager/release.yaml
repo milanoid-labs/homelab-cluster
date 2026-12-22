@@ -6,7 +6,8 @@
 #
 # Images are pinned as "tag@digest" (the chart renders `image:tag@digest`). Renovate
 # tracks them with a regex manager and groups them with the chart bump into one PR
-# (renovate.json5, group 'cert-manager'), so chart and images can't drift apart.
+# (renovate.json5, group 'cert-manager', merged by hand), so chart and images can't drift
+# apart.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

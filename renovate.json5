@@ -216,11 +216,17 @@
     {
       // The cert-manager chart and its five images share one version: bump them in one PR,
       // or a chart bump would land while the pinned images stay on the old version.
+      // minimumReleaseAge is lifted for the group: the chart index has release timestamps
+      // but quay.io doesn't, so the 3-day gate held back only the chart and the group PR
+      // came out images-only. The soak moves to review instead: KServe's webhook depends
+      // on cert-manager, so these PRs merge by hand (after the broad automerge rule).
       matchPackageNames: [
         'cert-manager',
         'quay.io/jetstack/cert-manager-*',
       ],
       groupName: 'cert-manager',
+      minimumReleaseAge: null,
+      automerge: false,
     },
     {
       // argo-workflows is referenced by two kustomize git refs (crds/minimal and
