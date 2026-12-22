@@ -47,6 +47,7 @@ All have `interval: 1m0s` and `prune: true`, except `infrastructure.yaml` (`10m0
 - An InferenceService: `storageUri: pvc://models/<org>/<model>` (mounted read-only at `/mnt/models`, no copy), `minReplicas = maxReplicas = 1`, `deploymentStrategy: Recreate` (one GPU: a rolling update would hang), pod `securityContext` uid 1000 + `supplementalGroups [991, 44]` (ServingRuntime has no such field), and an init container waiting for the download Job's `.download-complete` marker. Extra vLLM flags go in `model.args` (appended after the runtime's; last wins).
 - GPU memory: the iGPU has no VRAM, vLLM takes `--gpu-memory-utilization` × the 120 GiB GTT (shared system RAM). That memory is **not** charged to the pod's cgroup or seen by the scheduler, so the shares of all models must add up to < 1 by hand. The runtime default is 0.25 (llama32-3b: 30 GiB).
 - vLLM needs `Authorization: Bearer <VLLM_API_KEY>` (SOPS secret `vllm-api-key`). Adding a model, the key and calling the API: `scripts/llmbox.md` section 4.
+- Chat UI: Open WebUI at `http://chat.milanoid.net` (`apps/{base,staging}/open-webui`, namespace `llm` so it reads `vllm-api-key` directly; on the hpminis, data on `synology-iscsi`). Settings are git-only (`ENABLE_PERSISTENT_CONFIG=false`): a new model server is a new entry in `OPENAI_API_BASE_URLS` (`;`-separated, with its key in `OPENAI_API_KEYS` in the same order). No self-signup; the admin from SOPS secret `open-webui` adds users.
 
 ### Secrets Management
 

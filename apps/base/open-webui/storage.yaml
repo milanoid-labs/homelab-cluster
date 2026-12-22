@@ -1,0 +1,13 @@
+---
+# webui.db (SQLite), uploads and the vector store: iSCSI, not NFS (SQLite corrupts on NFS).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: open-webui-data
+spec:
+  storageClassName: synology-iscsi
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi

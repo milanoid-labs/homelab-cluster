@@ -1,0 +1,10 @@
+---
+# Open WebUI: chat front end for the KServe models. Lives in the llm namespace (created
+# by apps/base/llm) so it can read the vLLM key Secret directly instead of a second copy.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: llm
+resources:
+  - storage.yaml
+  - deployment.yaml
+  - service.yaml
