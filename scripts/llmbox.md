@@ -63,6 +63,7 @@ kubectl label node llmbox node-role.kubernetes.io/worker=worker   # admin kubect
 | svclb-traefik / svclb-pihole-dns | no | good: no ingress endpoint, no pi-hole DNS trap rules |
 | synology-csi-node | no | no open-iscsi here, see above |
 | GPU workloads | yes | `nodeSelector: homelab.milanoid.net/gpu: amd` + toleration for `homelab.milanoid.net/gpu` |
+| k3s `local-path` volumes | no | its helper pod only tolerates disk-pressure, so it can't create a directory here: use a static `local` PV (section 3) |
 
 Model downloads go through the Nexus Hugging Face proxy (CLAUDE.md, Nexus bullet).
 
@@ -131,6 +132,17 @@ cd ~/repos/homelab-cluster
   mv "$f.new" "$f"
 )
 ```
+
+Adding a model:
+
+1. A download Job in `apps/base/llm/` (copy `download-llama-3-2-3b.yaml`; repo id and directory in both places).
+2. An InferenceService in `apps/base/llm-serving/` (copy `isvc-llama-3-2-3b.yaml`): name, `storageUri`, the marker path in `wait-for-model`, `--max-model-len`, and `--gpu-memory-utilization` if it isn't 0.25.
+3. Budget the GPU memory: the shares of all models must stay under 1 (of 120 GiB GTT). The
+   kernel doesn't charge it to the pod, so neither limits nor the scheduler catch an overcommit.
+4. An A record `<isvc>-llm` in `milanoid-net-terraform` `dns.tf` (`traefik_records`).
+
+First start of llama32-3b: 53 s to Ready (weights 1.9 s, torch.compile 11 s); the compile cache
+is an emptyDir, so every new pod pays that again.
 
 After a rotation, restart the predictor (`kubectl rollout restart deploy -n llm`); env from a
 Secret isn't reloaded. Calling it:
