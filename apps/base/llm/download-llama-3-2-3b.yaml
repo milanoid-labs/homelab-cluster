@@ -3,7 +3,7 @@
 # token Nexus uses upstream) through the Nexus Hugging Face proxy into the models PVC.
 # Re-running is cheap: `hf download` skips files already complete in --local-dir.
 #
-# Uses the vLLM image (it ships the hf CLI), so the 10 GB image the model server needs
+# Uses our vLLM image (it ships the hf CLI), so the 10 GB image the model server needs
 # is already on llmbox by step 4. original/* (Meta's consolidated .pth copy) is skipped.
 #
 # Jobs are immutable; the force annotation lets Flux delete and recreate it when this
@@ -36,7 +36,8 @@ spec:
           type: RuntimeDefault
       containers:
         - name: download
-          image: docker.io/rocm/vllm:rocm7.13.0_gfx1151_ubuntu24.04_py3.13_pytorch_2.10.0_vllm_0.19.1@sha256:394194d36edcf9b36bcb563e143b21b80e64e7d04f33a447b448c0c0c00c04a8
+          # AMD rocm/vllm gfx1151 + /root 0711, so it runs as non-root (images/vllm-rocm/).
+          image: ghcr.io/milanoid-labs/vllm-rocm-gfx1151:rocm7.13.0_gfx1151_ubuntu24.04_py3.13_pytorch_2.10.0_vllm_0.19.1-dbf3f27@sha256:8cf69871d7c54bc4e2306c07bb609f6f5bc4f6cfe4e2e2a9654d036d209f2f16
           command:
             - hf
             - download
