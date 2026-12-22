@@ -29,6 +29,11 @@ jobs:
     # use), which is minutes there and far longer over the homelab uplink. Public repo, so
     # hosted minutes are free. Nothing here needs the LAN.
     runs-on: ubuntu-24.04
+    # ghcr.io gives each blob upload 10 minutes, and the base has a 7.8 GB layer: that needs
+    # ~13 MB/s end to end, Docker Hub -> runner -> ghcr. Fine on hosted runners as far as we
+    # know; if it ever times out, the streaming approach needs rethinking. The cap keeps a
+    # stuck retry loop from running for the default 6 hours.
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
@@ -43,20 +48,45 @@ jobs:
           rm crane.tgz
           crane version
 
+      # The Dockerfile is the reference, but only its FROM is read: the change itself is
+      # the hard-coded layer below. So the file must say exactly that change and nothing
+      # else, or an added RUN/ENV would pass CI and silently never reach the image.
+      - name: Check the Dockerfile matches what this workflow builds
+        shell: bash
+        run: |
+          mapfile -t lines < <(grep -vE '^[[:space:]]*(#|$)' images/vllm-rocm/Dockerfile)
+          if [[ ${#lines[@]} -ne 2 || ${lines[0]} != FROM\ * || ${lines[1]} != "RUN chmod 0711 /root" ]]; then
+            echo "::error file=images/vllm-rocm/Dockerfile::expected exactly 'FROM <image>:<tag>@<digest>' and 'RUN chmod 0711 /root'; this workflow builds only that change (crane layer), update both together"
+            printf '  %s\n' "${lines[@]}"
+            exit 1
+          fi
+
       - name: Resolve base image from Dockerfile
         id: base
         shell: bash
         run: |
           ref=$(awk 'toupper($1)=="FROM" { for (i = 2; i <= NF; i++) if ($i !~ /^--/) { r = $i; break } } END { print r }' images/vllm-rocm/Dockerfile)
           [[ $ref =~ ^([^@]+):([^:@]+)@(sha256:[0-9a-f]{64})$ ]] || { echo "::error file=images/vllm-rocm/Dockerfile::FROM is not tag@digest-pinned: '$ref'"; exit 1; }
+          name=${BASH_REMATCH[1]} tag=${BASH_REMATCH[2]} digest=${BASH_REMATCH[3]}
           {
             echo "ref=$ref"
-            echo "name=${BASH_REMATCH[1]}"
-            echo "tag=${BASH_REMATCH[2]}"
-            echo "digest=${BASH_REMATCH[3]}"
+            echo "name=$name"
+            echo "tag=$tag"
+            echo "digest=$digest"
           } >> "$GITHUB_OUTPUT"
-          # The digest must still be what the tag served when it was pinned, and amd64.
-          crane manifest "$ref" > /dev/null
+          # crane drops the tag of a tag@digest ref, so check the pair explicitly: the
+          # pinned digest must be what the tag serves, or the image would be pushed and
+          # labelled as a version it isn't. On PRs that's an error (a hand-bumped tag with a
+          # stale digest). On main it's a warning: AMD may re-push the tag before Renovate's
+          # digest PR lands, and the pinned digest is still what gets built.
+          current=$(crane digest "${name}:${tag}")
+          if [[ $current != "$digest" ]]; then
+            msg="${name}:${tag} now serves ${current}, the Dockerfile pins ${digest}"
+            if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
+              echo "::error file=images/vllm-rocm/Dockerfile::$msg"; exit 1
+            fi
+            echo "::warning file=images/vllm-rocm/Dockerfile::$msg (building the pinned digest)"
+          fi
           crane config "$ref" | jq -e '.architecture == "amd64" and .os == "linux"'
 
       # A single tar entry: the /root directory, mode 0711, owned by root. In the merged
