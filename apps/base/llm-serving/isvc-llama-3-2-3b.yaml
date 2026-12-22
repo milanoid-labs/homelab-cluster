@@ -68,3 +68,9 @@ spec:
       # token for this model, so the runtime's 25% share leaves room for several sequences.
       args:
         - --max-model-len=32768
+        # Open WebUI (native function calling, its default) offers the model its built-in
+        # tools with tool_choice "auto"; without these vLLM rejects every chat request.
+        # The parser is model-family specific (Llama 3.x JSON tool calls), so it's here,
+        # not in the runtime. The model's own chat template already handles tool messages.
+        - --enable-auto-tool-choice
+        - --tool-call-parser=llama3_json

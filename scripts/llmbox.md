@@ -136,7 +136,7 @@ cd ~/repos/homelab-cluster
 Adding a model:
 
 1. A download Job in `apps/base/llm/` (copy `download-llama-3-2-3b.yaml`; repo id and directory in both places).
-2. An InferenceService in `apps/base/llm-serving/` (copy `isvc-llama-3-2-3b.yaml`): name, `storageUri`, the marker path in `wait-for-model`, `--max-model-len`, and `--gpu-memory-utilization` if it isn't 0.25.
+2. An InferenceService in `apps/base/llm-serving/` (copy `isvc-llama-3-2-3b.yaml`): name, `storageUri`, the marker path in `wait-for-model`, `--max-model-len`, `--gpu-memory-utilization` if it isn't 0.25, and the model family's `--tool-call-parser` (Open WebUI sends `tool_choice: auto`; vLLM refuses it without `--enable-auto-tool-choice`).
 3. Budget the GPU memory: the shares of all models must stay under 1 (of 120 GiB GTT). The
    kernel doesn't charge it to the pod, so neither limits nor the scheduler catch an overcommit.
 4. An A record `<isvc>-llm` in `milanoid-net-terraform` `dns.tf` (`traefik_records`).
