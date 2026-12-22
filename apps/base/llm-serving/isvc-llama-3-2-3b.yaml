@@ -1,0 +1,70 @@
+---
+# Llama-3.2-3B-Instruct on vLLM (ServingRuntime vllm-rocm), weights from the models PVC
+# (download-llama-3-2-3b.yaml). Standard mode makes a Deployment, Service, HPA and a
+# Traefik Ingress for llama32-3b-llm.milanoid.net (LAN/VPN; the A record is in
+# milanoid-net-terraform). OpenAI API: /v1/models, /v1/chat/completions, model "llama32-3b",
+# with `Authorization: Bearer <VLLM_API_KEY>` (secret vllm-api-key, see scripts/llmbox.md).
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: llama32-3b
+  namespace: llm
+spec:
+  predictor:
+    # One GPU: a rolling update would wait forever for a second one. Recreate stops the
+    # old pod first. min == max, so the HPA KServe creates never scales.
+    minReplicas: 1
+    maxReplicas: 1
+    deploymentStrategy:
+      type: Recreate
+    securityContext:
+      runAsUser: 1000
+      runAsGroup: 1000
+      runAsNonRoot: true
+      # /dev/kfd and /dev/dri/* keep their host owner (root:render 0660): host GIDs
+      # render (991) and video (44).
+      supplementalGroups: [991, 44]
+      seccompProfile:
+        type: RuntimeDefault
+    # Waits for the download Job (apps/base/llm/download-llama-3-2-3b.yaml) to finish. It
+    # mounts the whole PVC, not the model's subPath: the kubelet would create a missing
+    # subPath directory as root, and the Job (uid 1000) could then never write into it.
+    # kserve-container's subPath mount only happens after this exits, when it exists.
+    initContainers:
+      - name: wait-for-model
+        # Same image as the server, so no extra pull.
+        image: ghcr.io/milanoid-labs/vllm-rocm-gfx1151:rocm7.13.0_gfx1151_ubuntu24.04_py3.13_pytorch_2.10.0_vllm_0.19.1-dbf3f27@sha256:8cf69871d7c54bc4e2306c07bb609f6f5bc4f6cfe4e2e2a9654d036d209f2f16
+        command: ["sh", "-c"]
+        args:
+          - >-
+            until [ -f /models/meta-llama/Llama-3.2-3B-Instruct/.download-complete ];
+            do echo "waiting for the model download"; sleep 15; done
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+          - name: models
+            mountPath: /models
+            readOnly: true
+    volumes:
+      - name: models
+        persistentVolumeClaim:
+          claimName: models
+          readOnly: true
+    model:
+      modelFormat:
+        name: vllm-rocm
+      runtime: vllm-rocm
+      storageUri: pvc://models/meta-llama/Llama-3.2-3B-Instruct
+      # Appended to the runtime's args. 32k tokens of context; the KV cache is ~112 KiB a
+      # token for this model, so the runtime's 25% share leaves room for several sequences.
+      args:
+        - --max-model-len=32768

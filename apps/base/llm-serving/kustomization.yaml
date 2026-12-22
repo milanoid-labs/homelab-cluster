@@ -1,0 +1,11 @@
+---
+# KServe objects for the llm namespace. Kept out of the shared `apps` Kustomization:
+# KServe's webhooks are failurePolicy: Fail, so while kserve-controller-manager is down
+# (drain, upgrade, cert trouble) every server-side dry-run of these kinds fails, and in
+# `apps` that would stop all other apps from reconciling. The namespace, the models PVC
+# and the download Jobs are plain objects and stay in apps/base/llm.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - servingruntime-vllm-rocm.yaml
+  - isvc-llama-3-2-3b.yaml

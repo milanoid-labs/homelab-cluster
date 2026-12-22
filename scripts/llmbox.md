@@ -104,8 +104,46 @@ cd ~/repos/homelab-cluster
 )
 ```
 
-Adding a model: copy a download Job, change the repo id and `--local-dir`, merge, wait for
-it to complete. The weights then sit under `pvc://models/<org>/<model>`.
+Adding a model: copy a download Job, change the repo id and the directory (also in the
+`.download-complete` touch), merge, wait for it to complete. The weights then sit under
+`pvc://models/<org>/<model>`. Each Job writes `.download-complete` last; the model
+server's init container waits for that file.
+
+## 4. Model serving (KServe)
+
+ServingRuntimes and InferenceServices live in `apps/{base,staging}/llm-serving`, applied by
+their own Flux Kustomization `llm-serving` (`clusters/staging/llm-serving.yaml`), not by
+`apps`: KServe's webhooks fail closed, so a KServe outage would otherwise stall every app.
+
+vLLM requires an API key (`VLLM_API_KEY`, SOPS secret `vllm-api-key` in `llm`). Make or
+rotate it (the key is never on disk unencrypted, nor in any process's argv):
+
+```bash
+cd ~/repos/homelab-cluster
+(
+  set -euo pipefail
+  f=apps/staging/llm-serving/vllm-api-key-secret.yaml
+  openssl rand -hex 32 | tr -d '\n' \
+    | kubectl create secret generic vllm-api-key -n llm --from-file=VLLM_API_KEY=/dev/stdin \
+        --dry-run=client -o yaml \
+    | sops encrypt --filename-override "$f" --input-type yaml --output-type yaml /dev/stdin \
+        > "$f.new"
+  mv "$f.new" "$f"
+)
+```
+
+After a rotation, restart the predictor (`kubectl rollout restart deploy -n llm`); env from a
+Secret isn't reloaded. Calling it:
+
+```bash
+KEY=$(sops decrypt --extract '["data"]["VLLM_API_KEY"]' \
+  apps/staging/llm-serving/vllm-api-key-secret.yaml | base64 -d)
+# The header comes from stdin, so the key isn't in curl's argv either.
+printf 'Authorization: Bearer %s\n' "$KEY" \
+  | curl -s http://llama32-3b-llm.milanoid.net/v1/chat/completions \
+    -H @- -H 'Content-Type: application/json' \
+    -d '{"model": "llama32-3b", "messages": [{"role": "user", "content": "Hi"}]}'
+```
 
 ## Remove
 

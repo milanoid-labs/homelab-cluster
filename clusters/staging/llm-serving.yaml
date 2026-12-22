@@ -1,0 +1,27 @@
+---
+# KServe ServingRuntimes and InferenceServices (./apps/staging/llm-serving), split out of
+# `apps` so a KServe outage only stalls these: KServe's admission webhooks fail closed, and
+# Flux dry-runs every object on each reconcile. dependsOn gives the CRDs a head start on a
+# fresh cluster (infrastructure-controllers doesn't wait for its HelmReleases, so a first
+# apply can still fail and retry). The namespace and models PVC come from `apps` (llm);
+# not a dependency, so an unrelated app's failure doesn't block model serving.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: llm-serving
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: infrastructure-controllers
+  interval: 1m0s
+  retryInterval: 1m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./apps/staging/llm-serving
+  prune: true
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age

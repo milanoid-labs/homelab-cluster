@@ -1,0 +1,115 @@
+---
+# vLLM on the Strix Halo iGPU (gfx1151). A namespaced runtime: an InferenceService in
+# `llm` picks it with `runtime: vllm-rocm` (autoSelect is off, so nothing lands here by
+# accident). KServe mounts the ISVC's pvc:// storageUri read-only at /mnt/models and
+# replaces {{.Name}} with the ISVC name, which becomes the OpenAI `model` id.
+#
+# The pod securityContext (uid 1000, render/video GIDs) isn't a ServingRuntime field;
+# it's on each InferenceService's predictor.
+apiVersion: serving.kserve.io/v1alpha1
+kind: ServingRuntime
+metadata:
+  name: vllm-rocm
+  namespace: llm
+spec:
+  supportedModelFormats:
+    - name: vllm-rocm
+      autoSelect: false
+  protocolVersions:
+    - v1
+  nodeSelector:
+    homelab.milanoid.net/gpu: amd
+  tolerations:
+    - key: homelab.milanoid.net/gpu
+      operator: Exists
+      effect: NoSchedule
+  containers:
+    - name: kserve-container
+      # AMD rocm/vllm gfx1151 + /root 0711, so it runs as non-root (images/vllm-rocm/).
+      image: ghcr.io/milanoid-labs/vllm-rocm-gfx1151:rocm7.13.0_gfx1151_ubuntu24.04_py3.13_pytorch_2.10.0_vllm_0.19.1-dbf3f27@sha256:8cf69871d7c54bc4e2306c07bb609f6f5bc4f6cfe4e2e2a9654d036d209f2f16
+      # The image's Cmd is a leftover pip reinstall from AMD's build; never run it.
+      command: ["vllm", "serve", "/mnt/models"]
+      args:
+        - --served-model-name={{.Name}}
+        - --host=0.0.0.0
+        - --port=8080
+        # The iGPU has no real VRAM: torch sees the 120 GiB GTT (shared system RAM), and
+        # vLLM's default 0.9 would take ~108 GiB of it. Each ISVC sets its own share
+        # (and --max-model-len) by adding args; this is the default.
+        - --gpu-memory-utilization=0.25
+      # /app (the image's WORKDIR) holds the vLLM source tree, and PYTHONPATH ends in ":",
+      # which puts the cwd on sys.path. Run from /tmp so only the installed vllm imports.
+      workingDir: /tmp
+      env:
+        # vLLM requires `Authorization: Bearer <key>` on /v1/* when this is set. From a
+        # Secret, never inline: ai-readonly can read ServingRuntimes but not Secrets.
+        - name: VLLM_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: vllm-api-key
+              key: VLLM_API_KEY
+        - name: HOME
+          value: /tmp
+        # Weights are local; never call out to the Hub.
+        - name: HF_HUB_OFFLINE
+          value: "1"
+        - name: HF_HUB_DISABLE_TELEMETRY
+          value: "1"
+        - name: VLLM_NO_USAGE_STATS
+          value: "1"
+        - name: DO_NOT_TRACK
+          value: "1"
+      ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+      # The first start compiles kernels (torch.compile, Triton) into /tmp: give it 20 min.
+      # The caches are an emptyDir, so a new pod compiles again.
+      startupProbe:
+        httpGet:
+          path: /health
+          port: 8080
+        periodSeconds: 10
+        failureThreshold: 120
+      readinessProbe:
+        httpGet:
+          path: /health
+          port: 8080
+        periodSeconds: 10
+        failureThreshold: 3
+      livenessProbe:
+        httpGet:
+          path: /health
+          port: 8080
+        periodSeconds: 30
+        timeoutSeconds: 5
+        failureThreshold: 5
+      resources:
+        requests:
+          cpu: "2"
+          memory: 16Gi
+          amd.com/gpu: "1"
+        limits:
+          # Host-side memory. Whether the kernel charges the GPU's GTT allocations to the
+          # pod's cgroup depends on the kernel; this limit leaves room if it does.
+          memory: 48Gi
+          amd.com/gpu: "1"
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: dshm
+          mountPath: /dev/shm
+  volumes:
+    - name: tmp
+      emptyDir:
+        sizeLimit: 20Gi
+    # PyTorch shares tensors between processes through /dev/shm; the default is 64 MiB.
+    - name: dshm
+      emptyDir:
+        medium: Memory
+        sizeLimit: 8Gi
