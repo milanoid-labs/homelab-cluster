@@ -1,0 +1,18 @@
+---
+# Bound to the static PV llmbox-models (persistent-volumes/base/llmbox-models-pv.yaml).
+# One directory per model, laid out like the Hub: <org>/<model>. ReadWriteOnce is per
+# node, and everything using it runs on llmbox, so the download Jobs and the model
+# servers can mount it at the same time.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: models
+  namespace: llm
+spec:
+  storageClassName: ""
+  volumeName: llmbox-models
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Ti

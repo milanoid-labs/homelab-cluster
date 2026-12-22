@@ -1,0 +1,86 @@
+---
+# Downloads meta-llama/Llama-3.2-3B-Instruct (gated: accepted on the Hub account whose
+# token Nexus uses upstream) through the Nexus Hugging Face proxy into the models PVC.
+# Re-running is cheap: `hf download` skips files already complete in --local-dir.
+#
+# Uses the vLLM image (it ships the hf CLI), so the 10 GB image the model server needs
+# is already on llmbox by step 4. original/* (Meta's consolidated .pth copy) is skipped.
+#
+# Jobs are immutable; the force annotation lets Flux delete and recreate it when this
+# spec changes (that re-runs it, which is harmless). No ttlSecondsAfterFinished: Flux
+# would recreate a garbage-collected Job and re-run it every interval.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: download-llama-3-2-3b
+  namespace: llm
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+    ignore-check.kube-linter.io/job-ttl-seconds-after-finished: "Flux would recreate a TTL-deleted Job and re-run it every interval"
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      nodeSelector:
+        homelab.milanoid.net/gpu: amd
+      tolerations:
+        - key: homelab.milanoid.net/gpu
+          operator: Exists
+          effect: NoSchedule
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: download
+          image: docker.io/rocm/vllm:rocm7.13.0_gfx1151_ubuntu24.04_py3.13_pytorch_2.10.0_vllm_0.19.1@sha256:394194d36edcf9b36bcb563e143b21b80e64e7d04f33a447b448c0c0c00c04a8
+          command:
+            - hf
+            - download
+            - meta-llama/Llama-3.2-3B-Instruct
+            - --local-dir=/models/meta-llama/Llama-3.2-3B-Instruct
+            - --exclude=original/*
+          env:
+            - name: HF_ENDPOINT
+              value: http://192.168.1.204:8081/repository/huggingface-proxy
+            - name: HF_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: hf-nexus
+                  key: HF_TOKEN
+            # Nexus doesn't speak Xet, and caches a whole file before it answers.
+            - name: HF_HUB_DISABLE_XET
+              value: "1"
+            - name: HF_HUB_DOWNLOAD_TIMEOUT
+              value: "300"
+            - name: HF_HUB_ETAG_TIMEOUT
+              value: "1800"
+            - name: HF_HUB_DISABLE_TELEMETRY
+              value: "1"
+            - name: HOME
+              value: /tmp
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 2Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: models
+              mountPath: /models
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: models
+        - name: tmp
+          emptyDir: {}
