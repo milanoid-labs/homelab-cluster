@@ -125,6 +125,19 @@
       ],
       datasourceTemplate: 'docker',
     },
+    {
+      // KServe's images are chart values too (image + "tag@digest", plus rbacProxyImage as
+      // one string). Grouped with the KServe charts below.
+      customType: 'regex',
+      managerFilePatterns: [
+        '/^infrastructure/controllers/base/kserve/release\\.yaml$/',
+      ],
+      matchStrings: [
+        'image: (?<depName>docker\\.io/kserve/[a-z-]+)\\s+tag: "(?<currentValue>v[^"@]+)@(?<currentDigest>sha256:[a-f0-9]+)"',
+        'rbacProxyImage: "(?<depName>[^":@]+):(?<currentValue>v[^"@]+)@(?<currentDigest>sha256:[a-f0-9]+)"',
+      ],
+      datasourceTemplate: 'docker',
+    },
   ],
   packageRules: [
     {
@@ -227,6 +240,22 @@
       groupName: 'cert-manager',
       minimumReleaseAge: null,
       automerge: false,
+    },
+    {
+      // A KServe upgrade is two charts (CRDs + controller) and four images of one version.
+      // Same release-age split as cert-manager, the other way round: Docker Hub images have
+      // timestamps, ghcr.io charts don't. KServe is 0.x, so the pre-1.0 guard keeps it manual.
+      // kube-rbac-proxy is versioned on its own and stays out of the group.
+      matchPackageNames: [
+        'ghcr.io/kserve/charts/**',
+        'docker.io/kserve/**',
+      ],
+      groupName: 'kserve',
+      minimumReleaseAge: null,
+      automerge: false,
+      prBodyNotes: [
+        '⚠️ KServe upgrade: read the release notes for removed fields and config keys, and check `inferenceservice-config` still says `defaultDeploymentMode: Standard` after the merge.',
+      ],
     },
     {
       // argo-workflows is referenced by two kustomize git refs (crds/minimal and
