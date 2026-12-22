@@ -16,6 +16,7 @@ metadata:
   namespace: llm
   annotations:
     kustomize.toolkit.fluxcd.io/force: enabled
+    ignore-check.kube-linter.io/job-ttl-seconds-after-finished: "Flux would recreate a TTL-deleted Job and re-run it every interval"
 spec:
   backoffLimit: 3
   template:
