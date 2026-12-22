@@ -1,0 +1,30 @@
+---
+# KServe CRDs (InferenceService, ServingRuntime, ClusterServingRuntime, InferenceGraph,
+# TrainedModel, ClusterStorageContainer). Upstream ships them as their own chart, with the
+# CRDs as templates, so Helm upgrades them along with the controller chart (release.yaml).
+# Rendered size is ~2.4 MB (113 KB gzipped in the Helm release Secret, limit 1 MiB).
+# Chart and controller versions must match: they're grouped in one Renovate PR.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kserve-crd
+  namespace: kserve
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: kserve-crd
+      version: "v0.21.0"
+      sourceRef:
+        kind: HelmRepository
+        name: kserve
+        namespace: kserve
+      interval: 12h
+  install:
+    crds: Skip
+  upgrade:
+    crds: Skip
+    remediation:
+      retries: 3
+  driftDetection:
+    mode: enabled

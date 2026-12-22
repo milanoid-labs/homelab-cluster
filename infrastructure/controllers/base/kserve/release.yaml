@@ -1,0 +1,92 @@
+---
+# KServe controller in Standard mode (formerly "RawDeployment"): an InferenceService
+# becomes a plain Deployment + Service + Ingress (+ HPA unless min == max replicas).
+# No Knative, no Istio, no scale-to-zero. Ingresses use Traefik (ingressClassName) and
+# get hosts <isvc>-<namespace>.milanoid.net, which the *.milanoid.net wildcard already
+# resolves to Traefik. LAN/VPN only; nothing here is exposed through a Cloudflare tunnel.
+#
+# The admission webhooks get their serving certificate from cert-manager: the chart ships
+# a self-signed Issuer + Certificate (serving-cert), and cainjector writes the CA into the
+# webhook configurations.
+#
+# kserve-runtime-configs (the ClusterServingRuntimes) is not installed: its runtimes are
+# CUDA/CPU images. The GPU node llmbox gets a namespaced ROCm ServingRuntime instead.
+#
+# Images are pinned as "tag@digest" (the chart renders `image:tag`). Renovate tracks them
+# with regex managers; the KServe charts and images are one group (renovate.json5).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kserve
+  namespace: kserve
+spec:
+  interval: 30m
+  dependsOn:
+    - name: kserve-crd
+    - name: cert-manager
+      namespace: cert-manager
+  chart:
+    spec:
+      chart: kserve-resources
+      version: "v0.21.0"
+      sourceRef:
+        kind: HelmRepository
+        name: kserve
+        namespace: kserve
+      interval: 12h
+  install:
+    crds: Skip
+  upgrade:
+    crds: Skip
+    remediation:
+      retries: 3
+  driftDetection:
+    mode: enabled
+  values:
+    kserve:
+      # Sidecar images, written into the inferenceservice-config ConfigMap and injected
+      # into predictor pods: the agent (logger/batcher), the InferenceGraph router and
+      # the storage-initializer (downloads storageUri models; pvc:// skips it).
+      agent:
+        image: docker.io/kserve/agent
+        tag: "v0.21.0@sha256:eb4d4cc887a414500b22f2c79d4f939f3fd5e273ce5e33cc2bbdeebe800b6236"
+      router:
+        image: docker.io/kserve/router
+        tag: "v0.21.0@sha256:ccd726163e61932f592551132cf347be04aa28ecace2b5ed4681780cb5a867ec"
+      storage:
+        image: docker.io/kserve/storage-initializer
+        tag: "v0.21.0@sha256:3a3a6a8053478c8d8d90f96fc5e54c1892c07784102dda70104374d4f89a3672"
+      controller:
+        image: docker.io/kserve/kserve-controller
+        tag: "v0.21.0@sha256:74c5de4f166f04a12e5926af37751554e8f4be900bdf3368d0a348abf5f7b0a6"
+        # The chart default is Always, pointless with a digest.
+        imagePullPolicy: IfNotPresent
+        # Protects the controller's /metrics endpoint.
+        rbacProxyImage: "quay.io/brancz/kube-rbac-proxy:v0.18.0@sha256:754ab2a723c8fc7ea8e09ae1224f8af5be91849b8b2f2a3735c6237f1c534187"
+        deploymentMode: Standard
+        gateway:
+          domain: milanoid.net
+          urlScheme: http
+          ingressGateway:
+            enableGatewayApi: false
+            className: traefik
+  postRenderers:
+    - kustomize:
+        patches:
+          # The chart hardcodes --v=10 on kube-rbac-proxy. At that level client-go logs
+          # request bodies, including the TokenReview of every metrics scraper's bearer
+          # token, and ai-readonly can read pod logs. --v=2 keeps startup/auth errors.
+          # The test ops fail the render loudly if a chart bump moves the container/arg.
+          - target:
+              kind: Deployment
+              name: kserve-controller-manager
+            patch: |
+              - op: test
+                path: /spec/template/spec/containers/1/name
+                value: kube-rbac-proxy
+              - op: test
+                path: /spec/template/spec/containers/1/args/3
+                value: --v=10
+              - op: replace
+                path: /spec/template/spec/containers/1/args/3
+                value: --v=2
