@@ -66,6 +66,36 @@ kubectl label node llmbox node-role.kubernetes.io/worker=worker   # admin kubect
 
 Model downloads go through the Nexus Hugging Face proxy (CLAUDE.md, Nexus bullet).
 
+## 3. Model storage
+
+Weights live in `/var/lib/llm-models` on the NVMe, served to pods as the static `local` PV
+`llmbox-models` (`persistent-volumes/base/llmbox-models-pv.yaml`) bound to PVC `llm/models`.
+Not the k3s `local-path` class: its helper pod doesn't tolerate the GPU taint.
+
+```bash
+# Once, before the PV is first used (the kubelet doesn't create a local PV's directory)
+ssh -t llmbox 'sudo install -d -o 1000 -g 1000 -m 0755 /var/lib/llm-models'
+```
+
+The download Jobs (`apps/base/llm/download-*.yaml`) pull through Nexus with a
+Nexus-issued token for `hf-pull`, kept in the SOPS secret `apps/staging/llm/hf-nexus-secret.yaml`.
+Make or rotate it (admin shell, the token never leaves the pipe):
+
+```bash
+cd ~/repos/homelab-cluster
+PW=$(cd ~/repos/nexus-config-terraform && source ~/.config/nexus-config-terraform.env \
+  && TOFUENV_TOFU_VERSION=1.12.2 tofu output -raw hf_pull_password)
+curl -sf -u "hf-pull:$PW" http://192.168.1.204:8081/repository/huggingface-proxy/api/token \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"], end="")' \
+  | kubectl create secret generic hf-nexus -n llm --from-file=HF_TOKEN=/dev/stdin \
+      --dry-run=client -o yaml > apps/staging/llm/hf-nexus-secret.yaml
+unset PW
+sops -e -i apps/staging/llm/hf-nexus-secret.yaml
+```
+
+Adding a model: copy a download Job, change the repo id and `--local-dir`, merge, wait for
+it to complete. The weights then sit under `pvc://models/<org>/<model>`.
+
 ## Remove
 
 ```bash

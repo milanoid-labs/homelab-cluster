@@ -1,0 +1,36 @@
+---
+# Model weights on llmbox's NVMe (root LV, 1.8 TB). A static `local` PV, not the k3s
+# local-path class: local-path's helper pod (creates/deletes the directory) only tolerates
+# disk-pressure, so it can't run on llmbox (taint homelab.milanoid.net/gpu). With a static
+# PV nothing runs on the node; the kubelet mounts the directory as is, and nodeAffinity
+# pins every pod using it to llmbox.
+#
+# The directory must exist before first use (scripts/llmbox.md):
+#   sudo install -d -o 1000 -g 1000 -m 0755 /var/lib/llm-models
+# Retain + claimRef: only llm/models can bind it, and deleting the PVC (or a prune) keeps
+# the weights on disk. Capacity is nominal; `local` volumes don't enforce it.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: llmbox-models
+spec:
+  storageClassName: ""
+  capacity:
+    storage: 1Ti
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  volumeMode: Filesystem
+  claimRef:
+    namespace: llm
+    name: models
+  local:
+    path: /var/lib/llm-models
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - llmbox

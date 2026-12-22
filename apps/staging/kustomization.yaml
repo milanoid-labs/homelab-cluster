@@ -12,3 +12,4 @@ resources:
   - pihole
   - homarr
   - pushgateway
+  - llm
