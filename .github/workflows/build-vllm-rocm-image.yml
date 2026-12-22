@@ -1,0 +1,146 @@
+name: Build vLLM ROCm Image
+
+# ghcr.io/milanoid-labs/vllm-rocm-gfx1151: AMD's rocm/vllm gfx1151 image plus one layer
+# that makes /root traversable, so vLLM and the hf CLI run as non-root on llmbox. See
+# images/vllm-rocm/Dockerfile for why, and why this is `crane mutate --append`, not
+# `docker build`.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'images/vllm-rocm/**'
+      - '.github/workflows/build-vllm-rocm-image.yml'
+  # PRs check the base resolves and the layer is right, but push nothing.
+  pull_request:
+    paths:
+      - 'images/vllm-rocm/**'
+      - '.github/workflows/build-vllm-rocm-image.yml'
+  workflow_dispatch:
+
+env:
+  # Bumped by hand: version and checksum (from the release's checksums.txt) together.
+  CRANE_VERSION: v0.22.1
+  CRANE_SHA256: 0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0
+  IMAGE: ghcr.io/milanoid-labs/vllm-rocm-gfx1151
+
+jobs:
+  build:
+    # GitHub-hosted on purpose: the job streams ~10 GB from Docker Hub to ghcr.io (no disk
+    # use), which is minutes there and far longer over the homelab uplink. Public repo, so
+    # hosted minutes are free. Nothing here needs the LAN.
+    runs-on: ubuntu-24.04
+    # ghcr.io gives each blob upload 10 minutes, and the base has a 7.8 GB layer: that needs
+    # ~13 MB/s end to end, Docker Hub -> runner -> ghcr. Fine on hosted runners as far as we
+    # know; if it ever times out, the streaming approach needs rethinking. The cap keeps a
+    # stuck retry loop from running for the default 6 hours.
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install crane
+        run: |
+          curl -fsSLo crane.tgz "https://github.com/google/go-containerregistry/releases/download/${CRANE_VERSION}/go-containerregistry_Linux_x86_64.tar.gz"
+          echo "${CRANE_SHA256}  crane.tgz" | sha256sum -c -
+          tar -xzf crane.tgz -C /usr/local/bin crane
+          rm crane.tgz
+          crane version
+
+      # The Dockerfile is the reference, but only its FROM is read: the change itself is
+      # the hard-coded layer below. So the file must say exactly that change and nothing
+      # else, or an added RUN/ENV would pass CI and silently never reach the image.
+      - name: Check the Dockerfile matches what this workflow builds
+        shell: bash
+        run: |
+          mapfile -t lines < <(grep -vE '^[[:space:]]*(#|$)' images/vllm-rocm/Dockerfile)
+          if [[ ${#lines[@]} -ne 2 || ${lines[0]} != FROM\ * || ${lines[1]} != "RUN chmod 0711 /root" ]]; then
+            echo "::error file=images/vllm-rocm/Dockerfile::expected exactly 'FROM <image>:<tag>@<digest>' and 'RUN chmod 0711 /root'; this workflow builds only that change (crane layer), update both together"
+            printf '  %s\n' "${lines[@]}"
+            exit 1
+          fi
+
+      - name: Resolve base image from Dockerfile
+        id: base
+        shell: bash
+        run: |
+          ref=$(awk 'toupper($1)=="FROM" { for (i = 2; i <= NF; i++) if ($i !~ /^--/) { r = $i; break } } END { print r }' images/vllm-rocm/Dockerfile)
+          [[ $ref =~ ^([^@]+):([^:@]+)@(sha256:[0-9a-f]{64})$ ]] || { echo "::error file=images/vllm-rocm/Dockerfile::FROM is not tag@digest-pinned: '$ref'"; exit 1; }
+          name=${BASH_REMATCH[1]} tag=${BASH_REMATCH[2]} digest=${BASH_REMATCH[3]}
+          {
+            echo "ref=$ref"
+            echo "name=$name"
+            echo "tag=$tag"
+            echo "digest=$digest"
+          } >> "$GITHUB_OUTPUT"
+          # crane drops the tag of a tag@digest ref, so check the pair explicitly: the
+          # pinned digest must be what the tag serves, or the image would be pushed and
+          # labelled as a version it isn't. On PRs that's an error (a hand-bumped tag with a
+          # stale digest). On main it's a warning: AMD may re-push the tag before Renovate's
+          # digest PR lands, and the pinned digest is still what gets built.
+          current=$(crane digest "${name}:${tag}")
+          if [[ $current != "$digest" ]]; then
+            msg="${name}:${tag} now serves ${current}, the Dockerfile pins ${digest}"
+            if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
+              echo "::error file=images/vllm-rocm/Dockerfile::$msg"; exit 1
+            fi
+            echo "::warning file=images/vllm-rocm/Dockerfile::$msg (building the pinned digest)"
+          fi
+          crane config "$ref" | jq -e '.architecture == "amd64" and .os == "linux"'
+
+      # A single tar entry: the /root directory, mode 0711, owned by root. In the merged
+      # overlay its metadata replaces the base's 0700 entry; /root's contents are untouched.
+      # Fixed mtime and ownership keep the layer (and so its digest) reproducible.
+      - name: Make the layer
+        run: |
+          mkdir -p layer/root
+          chmod 0711 layer/root
+          tar --numeric-owner --owner=0 --group=0 --mtime='@0' --no-recursion \
+            -C layer -cf root-mode.tar root
+          # Exactly one entry: root/, mode 0711, uid/gid 0.
+          tar --numeric-owner -tvf root-mode.tar | tee /dev/stderr \
+            | awk 'NR == 1 && $1 == "drwx--x--x" && $2 == "0/0" && $6 == "root/" { ok = 1 } END { exit !(ok && NR == 1) }'
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | crane auth login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      # Tag: the base tag plus this commit, e.g. rocm7.13.0_..._vllm_0.19.1-1a2b3c4.
+      - name: Append and push
+        id: push
+        if: github.event_name != 'pull_request'
+        env:
+          BASE_REF: ${{ steps.base.outputs.ref }}
+          BASE_NAME: ${{ steps.base.outputs.name }}
+          BASE_TAG: ${{ steps.base.outputs.tag }}
+          BASE_DIGEST: ${{ steps.base.outputs.digest }}
+        run: |
+          tag="${BASE_TAG}-${GITHUB_SHA::7}"
+          # mutate --append: base + our layer + labels in one push. Base blobs are streamed
+          # from Docker Hub to ghcr.io; crane prints the pushed ref@digest.
+          out=$(crane mutate "$BASE_REF" --append root-mode.tar -t "${IMAGE}:${tag}" \
+            --label org.opencontainers.image.title=vllm-rocm-gfx1151 \
+            --label "org.opencontainers.image.description=${BASE_NAME}:${BASE_TAG} with /root mode 0711, for non-root vLLM on llmbox (homelab-cluster)" \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.base.name=${BASE_NAME}:${BASE_TAG}" \
+            --label "org.opencontainers.image.base.digest=${BASE_DIGEST}")
+          digest=${out##*@}
+          [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::unexpected crane output: $out"; exit 1; }
+          echo "ref=${IMAGE}:${tag}@${digest}" >> "$GITHUB_OUTPUT"
+          echo "### Pushed" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`${IMAGE}:${tag}@${digest}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      # The pushed image must be the base plus exactly our layer.
+      - name: Verify
+        if: github.event_name != 'pull_request'
+        env:
+          REF: ${{ steps.push.outputs.ref }}
+          BASE_REF: ${{ steps.base.outputs.ref }}
+        run: |
+          base_layers=$(crane manifest "$BASE_REF" | jq '.layers | length')
+          new=$(crane manifest "$REF")
+          echo "$new" | jq -e --argjson n "$base_layers" '.layers | length == $n + 1'
+          diff <(crane manifest "$BASE_REF" | jq -r '.layers[].digest') <(echo "$new" | jq -r ".layers[:-1][].digest")
+          crane config "$REF" | jq '.config.Labels'
