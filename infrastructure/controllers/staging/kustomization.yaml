@@ -16,3 +16,4 @@ resources:
   - cloudnative-pg
   - k3s-helmchartconfigs
   - amd-gpu
+  - cert-manager
