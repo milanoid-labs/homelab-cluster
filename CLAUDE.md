@@ -25,6 +25,7 @@ K3s Kubernetes homelab cluster managed via **GitOps with Flux CD**. All changes 
 | `workflows.yaml` | `./workflows/staging` | Argo Workflows/CronWorkflows |
 | `databases.yaml` | `./databases/staging` | CloudNativePG Postgres clusters (`dependsOn: infrastructure-controllers` for the CRDs; `wait: true` + `healthCheckExprs`, so it's Ready only once every role/database is applied) |
 | `dependencytrack.yaml` | `./apps/staging/dependencytrack` | DependencyTrack, split out of `apps` so it can `dependsOn: databases` |
+| `llm-serving.yaml` | `./apps/staging/llm-serving` | KServe ServingRuntimes + InferenceServices, split out of `apps` because KServe's webhooks fail closed (a KServe outage would stall every app's dry-run); `dependsOn: infrastructure-controllers` |
 
 All have `interval: 1m0s` and `prune: true`, except `infrastructure.yaml` (`10m0s`, because it pulls upstream git). Most also have SOPS decryption enabled, except `monitoring.yaml`'s `monitoring-controllers` Kustomization (no secrets needed there).
 
@@ -38,13 +39,22 @@ All have `interval: 1m0s` and `prune: true`, except `infrastructure.yaml` (`10m0
 - Renovate tracks `imageName:` through a regex custom manager. Postgres minors automerge; majors (offline `pg_upgrade`) and operator chart bumps (0.x) stay manual.
 - Backups to S3 aren't set up yet (issue #814).
 
+### Model serving (KServe)
+
+- cert-manager (`infrastructure/controllers/base/cert-manager/`, issues KServe's webhook cert) and KServe v0.21 in **Standard mode** (`infrastructure/controllers/base/kserve/`: plain Deployment + Service + Traefik Ingress + HPA per InferenceService; no Knative/Istio). Hostname template `{{.Name}}-{{.Namespace}}.milanoid.net`.
+- Everything runs in namespace `llm` on `llmbox`. `apps/base/llm/` (in `apps`): namespace, PVC `models` (static local PV `llmbox-models`, `/var/lib/llm-models` on the NVMe; Namespace and PVC carry `prune: disabled`), the SOPS `hf-nexus` token and one download Job per model. `apps/base/llm-serving/` (own Flux Kustomization): the namespaced ServingRuntime `vllm-rocm` and the InferenceServices.
+- Image: `ghcr.io/milanoid-labs/vllm-rocm-gfx1151` = AMD's `rocm/vllm` gfx1151 build + `chmod 0711 /root` (its Python lives under `/root`, 0700 upstream, so non-root couldn't exec it). Built by `.github/workflows/build-vllm-rocm-image.yml` with `crane mutate --append` (no docker build: the base is ~10 GB). Tag `<base tag>-<sha7>`; Renovate doesn't bump it, a base bump means editing `images/vllm-rocm/Dockerfile`, then the new tag + digest in the runtime, the download Jobs and the ISVC init containers.
+- An InferenceService: `storageUri: pvc://models/<org>/<model>` (mounted read-only at `/mnt/models`, no copy), `minReplicas = maxReplicas = 1`, `deploymentStrategy: Recreate` (one GPU: a rolling update would hang), pod `securityContext` uid 1000 + `supplementalGroups [991, 44]` (ServingRuntime has no such field), and an init container waiting for the download Job's `.download-complete` marker. Extra vLLM flags go in `model.args` (appended after the runtime's; last wins).
+- GPU memory: the iGPU has no VRAM, vLLM takes `--gpu-memory-utilization` × the 120 GiB GTT (shared system RAM). That memory is **not** charged to the pod's cgroup or seen by the scheduler, so the shares of all models must add up to < 1 by hand. The runtime default is 0.25 (llama32-3b: 30 GiB).
+- vLLM needs `Authorization: Bearer <VLLM_API_KEY>` (SOPS secret `vllm-api-key`). Adding a model, the key and calling the API: `scripts/llmbox.md` section 4.
+
 ### Secrets Management
 
 SOPS with age encryption. Config in `.sops.yaml` — only `data` and `stringData` fields are encrypted. Edit with: `sops apps/staging/<app>/<app>-secrets.yaml`
 
 ### Two Access Patterns
 
-- **Traefik Ingress** — LAN/VPN access via `*.milanoid.net` subdomains (`ingressClassName: traefik`)
+- **Traefik Ingress** — LAN/VPN access via `*.milanoid.net` subdomains (`ingressClassName: traefik`). Pi-hole answers any `*.milanoid.net` with Traefik's IP, but public Cloudflare DNS has only explicit A records (`traefik_records` in `milanoid-labs/milanoid-net-terraform` `dns.tf`), and clients on other resolvers (the Mac on the work VPN) only see those. A new hostname needs a record there.
 - **Cloudflare Tunnels** — Public internet access via cloudflared sidecar deployments (2 replicas for HA), routing defined in ConfigMap
 
 An app can use both, with different hostnames (an internal one for LAN/VPN, a public one through its tunnel).
