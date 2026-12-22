@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: bazarr
-          image: ghcr.io/hotio/bazarr:release-1.6.3@sha256:26ce6ff55d57246edf047e1e767d84153dff0c47c349e557314a84780d54045c
+          image: ghcr.io/hotio/bazarr:release-1.6.3@sha256:2aed9d6664cd0bd9da845b919346623cc1592883b937317a4922284e826ed331
           envFrom:
             - configMapRef:
                 name: bazarr-configmap
