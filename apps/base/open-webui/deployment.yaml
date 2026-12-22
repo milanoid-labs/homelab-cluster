@@ -61,6 +61,13 @@ spec:
             # One URL per model server, ";"-separated, with keys in the same order.
             - name: ENABLE_OLLAMA_API
               value: "false"
+            # Default for every model. "legacy": no built-in tools (knowledge search,
+            # memory, skills) offered on each chat; a 3B model calls them for everything,
+            # with bad arguments, and prints the JSON instead of answering. Tools still work
+            # when picked explicitly in a chat. Switch a strong model to native in
+            # Workspace > Models, or drop this once all models handle tools well.
+            - name: DEFAULT_MODEL_PARAMS
+              value: '{"function_calling": "legacy"}'
             - name: OPENAI_API_BASE_URLS
               value: http://llama32-3b-predictor.llm.svc.cluster.local/v1
             # Applied by the llm-serving Kustomization (apps/staging/llm-serving).
