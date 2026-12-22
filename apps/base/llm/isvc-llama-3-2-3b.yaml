@@ -1,0 +1,36 @@
+---
+# Llama-3.2-3B-Instruct on vLLM (ServingRuntime vllm-rocm), weights from the models PVC
+# (download-llama-3-2-3b.yaml). Standard mode makes a Deployment, Service, HPA and a
+# Traefik Ingress for llama32-3b-llm.milanoid.net (LAN/VPN; the A record is in
+# milanoid-net-terraform). OpenAI API: /v1/models, /v1/chat/completions, model "llama32-3b".
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: llama32-3b
+  namespace: llm
+spec:
+  predictor:
+    # One GPU: a rolling update would wait forever for a second one. Recreate stops the
+    # old pod first. min == max, so the HPA KServe creates never scales.
+    minReplicas: 1
+    maxReplicas: 1
+    deploymentStrategy:
+      type: Recreate
+    securityContext:
+      runAsUser: 1000
+      runAsGroup: 1000
+      runAsNonRoot: true
+      # /dev/kfd and /dev/dri/* keep their host owner (root:render 0660): host GIDs
+      # render (991) and video (44).
+      supplementalGroups: [991, 44]
+      seccompProfile:
+        type: RuntimeDefault
+    model:
+      modelFormat:
+        name: vllm-rocm
+      runtime: vllm-rocm
+      storageUri: pvc://models/meta-llama/Llama-3.2-3B-Instruct
+      # Appended to the runtime's args. 32k tokens of context; the KV cache is ~112 KiB a
+      # token for this model, so the runtime's 25% share leaves room for several sequences.
+      args:
+        - --max-model-len=32768
