@@ -172,7 +172,10 @@ cd ~/repos/homelab-cluster
   f=apps/staging/open-webui/open-webui-secret.yaml
   read -r -p 'Admin email: ' EMAIL
   read -r -s -p 'Admin password: ' PW; echo
-  [ -n "$EMAIL" ] && [ "${#PW}" -ge 12 ] || { echo "need an email and a 12+ char password" >&2; exit 1; }
+  # bcrypt takes at most 72 bytes; a longer password makes the admin creation fail.
+  n=$(printf %s "$PW" | LC_ALL=C wc -c | tr -d ' ')
+  [ -n "$EMAIL" ] && [ "$n" -ge 12 ] && [ "$n" -le 72 ] \
+    || { echo "need an email and a 12-72 byte password" >&2; exit 1; }
   printf 'WEBUI_SECRET_KEY=%s\nWEBUI_ADMIN_EMAIL=%s\nWEBUI_ADMIN_PASSWORD=%s\n' \
       "$(openssl rand -hex 32)" "$EMAIL" "$PW" \
     | kubectl create secret generic open-webui -n llm --from-env-file=/dev/stdin \
@@ -182,6 +185,15 @@ cd ~/repos/homelab-cluster
   mv "$f.new" "$f"
 )
 ```
+
+**After the first start, check that the admin was created** before anyone else opens the
+URL: `kubectl logs -n llm deploy/open-webui | grep -c 'Admin account created successfully'`
+should say 1. If it failed (the log says why), the users table is empty, and Open WebUI
+lets the *first person to sign up* become admin, whatever `ENABLE_SIGNUP` says. Scale it to
+0, fix the secret, and start it again.
+
+Plain HTTP: the browser won't give an insecure page the microphone, so voice input
+doesn't work, and the login and session cookie cross the LAN unencrypted.
 
 Rotating `WEBUI_SECRET_KEY` logs everyone out; nothing else depends on it.
 

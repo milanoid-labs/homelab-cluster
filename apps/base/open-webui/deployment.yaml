@@ -118,12 +118,14 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 5
           resources:
+            # torch + two sentence-transformers models + chromadb in one worker, plus
+            # document parsing and Whisper on top: 2Gi is too tight for RAG uploads.
             requests:
               cpu: 100m
-              memory: 768Mi
+              memory: 1Gi
             limits:
               cpu: "2"
-              memory: 2Gi
+              memory: 4Gi
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
