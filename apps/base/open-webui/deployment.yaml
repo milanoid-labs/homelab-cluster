@@ -1,0 +1,139 @@
+---
+# Settings come from this manifest on every start (ENABLE_PERSISTENT_CONFIG=false): edits
+# in the admin UI don't survive a restart; change them here. Users, chats and uploads are
+# data, kept in /data on the iSCSI volume.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: open-webui
+spec:
+  replicas: 1
+  # RWO volume: the old pod must release it before the new one mounts it.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: open-webui
+  template:
+    metadata:
+      labels:
+        app: open-webui
+    spec:
+      # The full image is ~5 GB unpacked: prefer hpmini03, the node with the most free disk.
+      # Preferred, not required, so a drain of hpmini03 doesn't leave it Pending.
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [hpmini03]
+      securityContext:
+        # The image is built for OpenShift's arbitrary UIDs: /app is group-0 writable
+        # (it rewrites static assets at startup), so any uid works with gid 0.
+        runAsUser: 1000
+        runAsGroup: 0
+        runAsNonRoot: true
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: open-webui
+          image: ghcr.io/open-webui/open-webui:v0.14.3@sha256:49abb55aed2a250949a39c37078a997b8ab3df6a4dee1affc3e52f706349d076
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # Data outside /app/backend/data, where the image keeps its bundled embedding,
+            # Whisper and tiktoken models (a volume there would hide them).
+            - name: DATA_DIR
+              value: /data
+            - name: ENABLE_PERSISTENT_CONFIG
+              value: "false"
+            - name: WEBUI_URL
+              value: http://chat.milanoid.net
+            - name: CORS_ALLOW_ORIGIN
+              value: http://chat.milanoid.net
+            # Models: the KServe InferenceServices' vLLM (OpenAI API), in-cluster.
+            # One URL per model server, ";"-separated, with keys in the same order.
+            - name: ENABLE_OLLAMA_API
+              value: "false"
+            - name: OPENAI_API_BASE_URLS
+              value: http://llama32-3b-predictor.llm.svc.cluster.local/v1
+            # Applied by the llm-serving Kustomization (apps/staging/llm-serving).
+            - name: OPENAI_API_KEYS
+              valueFrom:
+                secretKeyRef:
+                  name: vllm-api-key
+                  key: VLLM_API_KEY
+            # Session signing key, and the admin account made on the first start (only
+            # while there are no users). No self-signup: the admin adds users.
+            - name: WEBUI_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: open-webui
+                  key: WEBUI_SECRET_KEY
+            - name: WEBUI_ADMIN_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: open-webui
+                  key: WEBUI_ADMIN_EMAIL
+            - name: WEBUI_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: open-webui
+                  key: WEBUI_ADMIN_PASSWORD
+            - name: ENABLE_SIGNUP
+              value: "false"
+            # Everything it needs is in the image: no Hub downloads, update checks or
+            # telemetry.
+            - name: OFFLINE_MODE
+              value: "true"
+            - name: ANONYMIZED_TELEMETRY
+              value: "false"
+            - name: SCARF_NO_ANALYTICS
+              value: "true"
+            - name: DO_NOT_TRACK
+              value: "true"
+          # Loading the embedding model on an hpmini takes a while.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            # torch + two sentence-transformers models + chromadb in one worker, plus
+            # document parsing and Whisper on top: 2Gi is too tight for RAG uploads.
+            requests:
+              cpu: 100m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 4Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: open-webui-data

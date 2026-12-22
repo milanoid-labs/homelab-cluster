@@ -13,3 +13,4 @@ resources:
   - homarr
   - pushgateway
   - llm
+  - open-webui

@@ -157,6 +157,46 @@ printf 'Authorization: Bearer %s\n' "$KEY" \
     -d '{"model": "llama32-3b", "messages": [{"role": "user", "content": "Hi"}]}'
 ```
 
+### Open WebUI (chat.milanoid.net)
+
+Chat front end for the models (`apps/{base,staging}/open-webui`, runs on the hpminis). The
+SOPS secret `open-webui` holds the session key and the admin account it creates on its
+first start (only while it has no users; later password changes happen in the UI, not
+here). Make it (the email and password are read from the terminal, never echoed, and
+appear in no process's argv):
+
+```bash
+cd ~/repos/homelab-cluster
+(
+  set -euo pipefail
+  f=apps/staging/open-webui/open-webui-secret.yaml
+  read -r -p 'Admin email: ' EMAIL
+  read -r -s -p 'Admin password: ' PW; echo
+  # bcrypt takes at most 72 bytes; a longer password makes the admin creation fail.
+  n=$(printf %s "$PW" | LC_ALL=C wc -c | tr -d ' ')
+  [ -n "$EMAIL" ] && [ "$n" -ge 12 ] && [ "$n" -le 72 ] \
+    || { echo "need an email and a 12-72 byte password" >&2; exit 1; }
+  printf 'WEBUI_SECRET_KEY=%s\nWEBUI_ADMIN_EMAIL=%s\nWEBUI_ADMIN_PASSWORD=%s\n' \
+      "$(openssl rand -hex 32)" "$EMAIL" "$PW" \
+    | kubectl create secret generic open-webui -n llm --from-env-file=/dev/stdin \
+        --dry-run=client -o yaml \
+    | sops encrypt --filename-override "$f" --input-type yaml --output-type yaml /dev/stdin \
+        > "$f.new"
+  mv "$f.new" "$f"
+)
+```
+
+**After the first start, check that the admin was created** before anyone else opens the
+URL: `kubectl logs -n llm deploy/open-webui | grep -c 'Admin account created successfully'`
+should say 1. If it failed (the log says why), the users table is empty, and Open WebUI
+lets the *first person to sign up* become admin, whatever `ENABLE_SIGNUP` says. Scale it to
+0, fix the secret, and start it again.
+
+Plain HTTP: the browser won't give an insecure page the microphone, so voice input
+doesn't work, and the login and session cookie cross the LAN unencrypted.
+
+Rotating `WEBUI_SECRET_KEY` logs everyone out; nothing else depends on it.
+
 ## Remove
 
 ```bash

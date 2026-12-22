@@ -1,0 +1,19 @@
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: open-webui
+spec:
+  ingressClassName: traefik
+  rules:
+    # LAN/VPN only: the A record (milanoid-net-terraform dns.tf) points at Traefik's LAN IP.
+    - host: chat.milanoid.net
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: open-webui
+                port:
+                  name: http
