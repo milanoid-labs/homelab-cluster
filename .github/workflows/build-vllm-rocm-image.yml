@@ -28,7 +28,7 @@ jobs:
     # GitHub-hosted on purpose: the job streams ~10 GB from Docker Hub to ghcr.io (no disk
     # use), which is minutes there and far longer over the homelab uplink. Public repo, so
     # hosted minutes are free. Nothing here needs the LAN.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     # ghcr.io gives each blob upload 10 minutes, and the base has a 7.8 GB layer: that needs
     # ~13 MB/s end to end, Docker Hub -> runner -> ghcr. Fine on hosted runners as far as we
     # know; if it ever times out, the streaming approach needs rethinking. The cap keeps a
