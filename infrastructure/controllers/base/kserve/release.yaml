@@ -62,7 +62,7 @@ spec:
         # The chart default is Always, pointless with a digest.
         imagePullPolicy: IfNotPresent
         # Protects the controller's /metrics endpoint.
-        rbacProxyImage: "quay.io/brancz/kube-rbac-proxy:v0.18.0@sha256:754ab2a723c8fc7ea8e09ae1224f8af5be91849b8b2f2a3735c6237f1c534187"
+        rbacProxyImage: "quay.io/brancz/kube-rbac-proxy:v0.23.1@sha256:c280684dd23793fb2f287d1f4efc84b7800b3e01205d770b98694827bfe514cb"
         deploymentMode: Standard
         gateway:
           domain: milanoid.net
