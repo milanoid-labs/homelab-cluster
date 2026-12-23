@@ -7,14 +7,14 @@ This repo holds code for my HomeLab. I am in the process of learning Kubernetes,
 <img width="1280" height="960" alt="image" src="https://github.com/user-attachments/assets/d9e7abdb-89a0-47ca-9fee-3ea338af9414" />
 
 
-The Kubernetes cluster has 4 nodes. Three are second-hand mini PCs, picked for low power use and price: two [HP EliteDesk 705 G2 Mini](https://milanoidx.substack.com/p/homelab-the-hardware) and one HP ProDesk 400 G3 DM. The fourth is a VM on a Proxmox host.
+The Kubernetes cluster has 4 nodes. Two are second-hand mini PCs ([HP EliteDesk 705 G2 Mini](https://milanoidx.substack.com/p/homelab-the-hardware)), picked for low power use and price. The third is a VM on a Proxmox host, and the fourth is a Framework Desktop for GPU/LLM workloads.
 
 | Node | Role | Machine | CPU | RAM | Disk |
 |---|---|---|---|---|---|
 | `hpmini01` | control plane | HP EliteDesk 705 G2 Mini | AMD PRO A8-8600B (4 cores) | 16 GB | 128 GB SATA SSD |
 | `hpmini02` | worker | HP EliteDesk 705 G2 Mini | AMD PRO A8-8600B (4 cores) | 12 GB | 128 GB SATA SSD |
-| `hpmini03` | worker | HP ProDesk 400 G3 DM | Intel Core i3-7100T (2 cores / 4 threads) | 16 GB | 256 GB SATA SSD + 250 GB NVMe |
 | `kubevirt01` | worker (tainted) | Proxmox VM on an Intel i5-8600T host | 4 vCPU, nested KVM | 12 GB | 100 GB virtual disk |
+| `llmbox` | worker (tainted) | Framework Desktop | AMD Ryzen AI Max+ 395 (16 cores / 32 threads), Radeon 8060S iGPU | 128 GB | 2 TB NVMe |
 
 `kubevirt01` carries the taint `homelab.milanoid.net/kubevirt-runners=true:NoSchedule`, so only KubeVirt VMs for self-hosted GitHub Actions runners land there. Rebuild steps: [`scripts/proxmox/kubevirt01.md`](scripts/proxmox/kubevirt01.md).
 
@@ -22,7 +22,7 @@ Storage comes from a Synology NAS: a shared NFS volume for the media apps, and i
 
 ### Operating System
 
-Ubuntu 24.04 LTS on every node.
+Ubuntu 24.04 LTS on every node except `llmbox` (26.04).
 
 ### Kubernetes cluster
 
