@@ -19,8 +19,8 @@ spec:
       labels:
         app: open-webui
     spec:
-      # The full image is ~5 GB unpacked: prefer hpmini03, the node with the most free disk.
-      # Preferred, not required, so a drain of hpmini03 doesn't leave it Pending.
+      # The full image is ~5 GB unpacked: prefer hpmini02, hpmini01 is short on disk.
+      # Preferred, not required, so a drain of hpmini02 doesn't leave it Pending.
       affinity:
         nodeAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -29,7 +29,7 @@ spec:
                 matchExpressions:
                   - key: kubernetes.io/hostname
                     operator: In
-                    values: [hpmini03]
+                    values: [hpmini02]
       securityContext:
         # The image is built for OpenShift's arbitrary UIDs: /app is group-0 writable
         # (it rewrites static assets at startup), so any uid works with gid 0.
