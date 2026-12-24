@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: radarr
-          image: ghcr.io/hotio/radarr:release-7.0.3.10918@sha256:73b1d43465e2e9ccc5f4319805a2b1cf30a76f9b7134e995e350eb8a5d899abf
+          image: ghcr.io/hotio/radarr:release-7.1.2.11103@sha256:2f234e96904424c22c373ce819915fae40d3eb6d93a1f396b47cd42b77749699
           envFrom:
             - configMapRef:
                 name: radarr-configmap
