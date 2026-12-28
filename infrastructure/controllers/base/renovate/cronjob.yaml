@@ -41,7 +41,7 @@ spec:
 
           containers:
             - name: renovate
-              image: renovate/renovate:45.44.5@sha256:cd8c4b60e1fd612ad9d571919d31b55c8c628c1535fb3bd3801a8a105cf25d51
+              image: renovate/renovate:45.51.3@sha256:076da48788ecb91a399721106282a453fbf6d4b1013730e3f88ed3bcf1a6f27e
               command: ["/bin/sh", "-c"]
               args:
                 - export RENOVATE_TOKEN=$(cat /shared/token) && renovate milanoid-labs/homelab-cluster milanoid-labs/devops-study-app milanoid-labs/home-dashboard milanoid-labs/kubevirt-scaleset milanoid-labs/dependencytrack-config-terraform milanoid-labs/milanoid-hetzner-terraform milanoid-labs/opnsense-config-terraform milanoid-labs/actions
