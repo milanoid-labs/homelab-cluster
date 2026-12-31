@@ -20,7 +20,7 @@ spec:
         kubernetes.io/hostname: hpmini01
       containers:
         - name: qbittorrent
-          image: linuxserver/qbittorrent:20.04.1@sha256:fc98c8af048936d0070dc5e5992feab08664f8a61a860d91be02f782f8721485
+          image: linuxserver/qbittorrent:5.3.2-libtorrentv1@sha256:94e56195eb80ddabe73c07fba47f6b86bd97b55c4b374a8d04e48acbcb2356ba
           # Health checks to auto-restart if UI hangs
           startupProbe:
             httpGet:
