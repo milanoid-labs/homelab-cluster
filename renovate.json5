@@ -444,6 +444,23 @@
       versioning: 'regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:-(?<compatibility>libtorrentv1))?$',
     },
     {
+      // qBittorrent rewrites its config one way on upgrade, also in minors (5.1.4 -> 5.3.2
+      // removed the old keys), so reverting the image doesn't restore the settings. Keep
+      // version bumps manual; digest rebuilds of the same version follow the rules above.
+      // Must stay after the broad minor/patch automerge rule to win on rule order.
+      matchPackageNames: [
+        'linuxserver/qbittorrent',
+      ],
+      matchUpdateTypes: [
+        'minor',
+        'patch',
+      ],
+      automerge: false,
+      prBodyNotes: [
+        '⚠️ qBittorrent upgrade: stop the pod and copy `/srv/qbittorrent/config` on hpmini01 before merging. The new version may migrate the config in a way the old one can\'t read.',
+      ],
+    },
+    {
       // home-dashboard's images are tagged "backend-vX.Y.Z" / "frontend-vX.Y.Z"
       // (release-please's include-component-in-tag) and study-app-api uses
       // "backend-vX.Y.Z" too. Not bare semver, so the default docker versioning
