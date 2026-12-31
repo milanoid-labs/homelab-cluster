@@ -435,10 +435,13 @@
       // releases. 'loose' versioning parsed those stray numeric tags as comparable
       // semver and proposed a 2019 tag as "newer" than the 2021 tag in use (#529).
       // Constrain to the real release shape so only actual semver tags are considered.
+      // The legacy tag "20.04.1" (an Ubuntu version, qBittorrent 4.3.9 from 2021) has that
+      // shape too and won over 5.1.4 (#148). We run the "-libtorrentv1" builds, so the suffix
+      // is the compatibility: Renovate only offers tags with the same one, never "20.04.1".
       matchPackageNames: [
         'linuxserver/qbittorrent',
       ],
-      versioning: 'regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$',
+      versioning: 'regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:-(?<compatibility>libtorrentv1))?$',
     },
     {
       // home-dashboard's images are tagged "backend-vX.Y.Z" / "frontend-vX.Y.Z"
