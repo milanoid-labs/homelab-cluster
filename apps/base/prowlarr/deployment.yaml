@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: prowlarr
-          image: ghcr.io/hotio/prowlarr:release-3.2.1.5871@sha256:6d23297ebdf904c20548cde38f9af15b363604e5f1963221e5266668f7bcceb7
+          image: ghcr.io/hotio/prowlarr:release-3.2.1.5871@sha256:765ab0a24e7d8751758f31b53ee1930017a744b31fca4fc28ef1888ae569df3f
           envFrom:
             - configMapRef:
                 name: prowlarr-configmap
