@@ -51,14 +51,14 @@ spec:
             effect: NoSchedule
         initContainers:
           - name: init-dind-externals
-            image: ghcr.io/milanoid-labs/homelab-runner:20261220@sha256:38dd01b90f1981a84d511de7ed4afcbef141b72ff10eca135e013fe74fe4eeb0
+            image: ghcr.io/milanoid-labs/homelab-runner:20261231@sha256:a344a5af82f864036b3514bfd80b5db7f78a9cc833c8fdecc2b5c9c8678e9595
             command: ["cp", "-r", "-v", "/home/runner/externals/.", "/home/runner/tmpDir/"]
             volumeMounts:
               - name: dind-externals
                 mountPath: /home/runner/tmpDir
         containers:
           - name: runner
-            image: ghcr.io/milanoid-labs/homelab-runner:20261220@sha256:38dd01b90f1981a84d511de7ed4afcbef141b72ff10eca135e013fe74fe4eeb0
+            image: ghcr.io/milanoid-labs/homelab-runner:20261231@sha256:a344a5af82f864036b3514bfd80b5db7f78a9cc833c8fdecc2b5c9c8678e9595
             command: ["/home/runner/run.sh"]
             env:
               - name: DOCKER_HOST
